@@ -21,7 +21,7 @@ Or, without installing anything: open `demo.html` in a browser and press `` ` ``
 // ==UserScript==
 // @name     My script
 // @match    https://example.com/*
-// @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.5.1/drawer-ui.js
+// @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.6.0/drawer-ui.js
 // @grant    none   (or GM_getValue, GM_setValue, GM_registerMenuCommand: see below)
 // ==/UserScript==
 const state = { speed: 1, mode: 'auto', enabled: true }; // your defaults
@@ -124,5 +124,5 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 - Don't query the drawer with `document.querySelector`: it lives in `ui.host.shadowRoot`.
 - After changing `state` from code, call `ui.render()`: it saves and redraws.
 - Report progress with `ui.log()` and `ui.toast()`. Let a long button action return a promise instead of managing its own spinner.
-- When you change `drawer-ui.js`, bump `VERSION`, commit, and push a matching tag (`git tag v1.4.0 && git push origin main v1.4.0`). Wait until `https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.5.1/drawer-ui.js` returns 200, which takes about a minute. Only then point the `@require` lines in `example.user.js`, `test.user.js` and this README at the new tag, and push that. Otherwise people who install in between get a cached 404, and managers report "Error loading dependencies".
+- When you change `drawer-ui.js`, bump `VERSION`, commit, and push a matching tag (`git tag v1.4.0 && git push origin main v1.4.0`). Wait until `https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.6.0/drawer-ui.js` returns 200, which takes about a minute. Only then point the `@require` lines in `example.user.js`, `test.user.js` and this README at the new tag, and push that. Otherwise people who install in between get a cached 404, and managers report "Error loading dependencies".
 - Check changes with `test.html`. Open it in a browser, or run it headless, and read the PASS/FAIL lines: `msedge --headless=new --dump-dom test.html` (Chrome works the same way). It should end with `0 failed`.
