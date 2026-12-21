@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         drawer-ui example
 // @namespace    local.drawer-ui-example
-// @version      2.16
+// @version      2.17
 // @downloadURL  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/example.user.js
 // @updateURL    https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/example.user.js
 // @description  Shows every drawer-ui feature in a floating window. Press ` to open.
 // @match        https://example.com/*
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.16.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.17.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -44,6 +44,7 @@
     mode: 'float',               // floating window: drag the header, resize from the corner, – minimize, ◐ fade. Leave out for a slide-in drawer.
     tabs: 'left',                // tab bar down the left: 'top' (default), 'bottom', 'left' or 'right'
     pages: true,                 // one tab at a time instead of one long scrolling list
+    layout: true,                // built-in Layout tab: the user picks window or drawer, tab bar, sizes, pages (the three lines above are first-run values)
     search: true,                // search box that filters controls by label
     logs: true,                  // built-in Logs tab; write to it with ui.log()
     settings: true,              // built-in Settings tab: theme, panel hotkey, fade opacity, export / import / reset
