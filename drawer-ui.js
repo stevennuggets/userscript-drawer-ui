@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.13.0';
+  const VERSION = '1.14.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -653,11 +653,11 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     body.addEventListener('scroll', markTab, { passive: true });
     main.addEventListener('scroll', markTab, { passive: true }); // following panes scroll here
     // the mouse wheel scrolls sideways where the content only scrolls sideways: a top/bottom tab bar, and the side-by-side
-    // panes (over a gap, or over a pane with nothing to scroll up or down; a longer pane scrolls down first)
+    // panes (over a gap, over a pane with nothing to scroll up or down, or anywhere with Ctrl held; a longer pane scrolls down first)
     const tall = (c) => c && c.scrollHeight > c.clientHeight + 1;
     for (const el of [tabs, body]) el.addEventListener('wheel', (e) => {
       const sc = follow && cols() ? main : el; // following panes: both rows scroll together in .main
-      if ((el === tabs && (tabPos === 'left' || tabPos === 'right')) || (el === body && (!cols() || tall(e.target.closest('.card')))) || sc.scrollWidth <= sc.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      if ((el === tabs && (tabPos === 'left' || tabPos === 'right')) || (el === body && (!cols() || (!e.ctrlKey && tall(e.target.closest('.card'))))) || sc.scrollWidth <= sc.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
       e.preventDefault(); sc.scrollLeft += e.deltaY;
     }, { passive: false });
     drawer.addEventListener('keydown', (e) => { if (e.key === 'Escape') api.close(); });
