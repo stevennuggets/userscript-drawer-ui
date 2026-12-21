@@ -68,7 +68,7 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `status` | Gray line under the title; change it with `ui.setStatus()`. |
 | `tabs` | Where the tab bar sits: `'top'` (default), `'bottom'`, `'left'` or `'right'`. Left and right show a column of icons. `'side'` still works and means `'left'`. Tabs that don't fit scroll (the mouse wheel scrolls a top or bottom bar sideways). |
 | `tabSize` | `'fill'`: tabs share the bar's width, or its height on the left or right (default for top and bottom). `'fixed'`: every tab is the same small size (default for left and right). |
-| `edge` | Which screen edge the slide-in drawer comes from: `'right'` (default), `'left'`, `'top'` or `'bottom'`. Top and bottom drawers span the screen width and are resized in height, and show every section side by side (see `columns`). Ignored with `mode: 'float'`. |
+| `edge` | Which screen edge the slide-in drawer comes from: `'right'` (default), `'left'`, `'top'` or `'bottom'`. Top and bottom drawers span the screen width, start at 75% of the screen height and are resized in height, and show every section side by side (see `columns`). Ignored with `mode: 'float'`. |
 | `columns` | Show every section at once as side-by-side panes, each with its own header and scrolling, that scroll left and right when they don't fit (280 px or wider each). A tab button brings its pane into view, and every pane on screen has its tab lit. Default: on in a top or bottom drawer and in fullscreen, off otherwise. `true` or `false` forces it. While it's on, `pages` has no effect. |
 | `pages: true` | Show one section at a time: a tab switches to its section (remembered with `storageKey`) instead of scrolling to it. |
 | `mode: 'float'` | Floating window instead of the drawer: drag the header, resize from the bottom-right corner, – minimize, ◐ fade when not hovered. Position, size and both toggles are remembered. |
@@ -79,7 +79,7 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `onUrlChange(url, ui)` | Called when the URL changes without a page load (single-page apps). Checked twice a second. |
 | `menu: false` | Don't add "Toggle …" and "Reset … position" to the userscript manager's menu (only added when the script grants `GM_registerMenuCommand`). |
 | `scale` | Panel size in percent, 50–200 (default 100). It scales the drawer or window, the pill, notifications and dialogs together, like display scaling. With `settings: true` it's only the first-run value, and the user changes it with the Size slider. Needs CSS `zoom`, which every current browser has; Firefox only from version 126. |
-| `width`, `accent` | Starting drawer width (`380` or `'24rem'`; 340 px by default) and highlight color (default `#1a9fff`). The user can resize the drawer by dragging its inner edge, or by focusing that edge and pressing the arrow keys. Double-clicking the edge restores the starting size. The chosen size is remembered. |
+| `width`, `accent` | Starting drawer width (`380` or `'24rem'`; 340 px by default) and highlight color (default `#1a9fff`). The user can resize the drawer by dragging its inner edge, or by focusing that edge and pressing the arrow keys. Double-clicking the edge restores the starting size. Each edge (right, left, top, bottom) remembers its own size. |
 | `handle: false` | Hide the closed-state pill (then open it with the hotkey or `ui.open()`). |
 
 Item types (every one takes optional `info`, shown as an ⓘ tooltip):

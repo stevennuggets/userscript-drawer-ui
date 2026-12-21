@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.10.0';
+  const VERSION = '1.11.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -18,7 +18,7 @@
 .dim.on{opacity:1;pointer-events:auto}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:var(--w,340px);max-width:calc(100vw / var(--z,1));z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;border-left:1px solid rgba(var(--ov),.08);box-shadow:-12px 0 32px rgba(0,0,0,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateX(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s}
 .drawer.e-left{right:auto;left:0;border-left:0;border-right:1px solid rgba(var(--ov),.08);box-shadow:12px 0 32px rgba(0,0,0,.45);transform:translateX(-100%)}
-.drawer.e-top,.drawer.e-bottom{left:0;right:0;width:auto;max-width:none;height:var(--dh,360px);max-height:calc(100vh / var(--z,1));border-left:0}
+.drawer.e-top,.drawer.e-bottom{left:0;right:0;width:auto;max-width:none;height:calc(75vh / var(--z,1));max-height:calc(100vh / var(--z,1));border-left:0}
 .drawer.e-top{bottom:auto;border-bottom:1px solid rgba(var(--ov),.08);box-shadow:0 12px 32px rgba(0,0,0,.45);transform:translateY(-100%)}
 .drawer.e-bottom{top:auto;border-top:1px solid rgba(var(--ov),.08);box-shadow:0 -12px 32px rgba(0,0,0,.45);transform:translateY(100%)}
 .drawer.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
@@ -268,7 +268,11 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     }
     refresh();
     const okPos = (p) => (p && typeof p === 'object' ? p : null);
-    const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost, dw: Number.isFinite(saved?.dw) ? saved.dw : null, dh: Number.isFinite(saved?.dh) ? saved.dh : null, full: !!saved?.full }; // window, pill and drawer width/height layout, fullscreen
+    const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost, size: {}, full: !!saved?.full }; // window, pill, the drawer's size on each edge, fullscreen
+    for (const [e, old] of [['right', 'dw'], ['left', 'dw'], ['top', 'dh'], ['bottom', 'dh']]) { // dw/dh: one size shared by two edges, saved before 1.11
+      const v = saved?.size?.[e] ?? saved?.[old];
+      if (Number.isFinite(v)) win.size[e] = v;
+    }
     let page = saved?.page, isOpen = saved?.open ?? !!o.open, status = o.status || '', destroyed = false, query = '', dragged = 0;
     const values = () => ({ ...(saved?.values && typeof saved.values === 'object' ? saved.values : {}), ...Object.fromEntries(keys.map((k) => [k, state[k]])) });
     const save = () => { if (o.storageKey) storage.set(o.storageKey, { values: values(), sections: open, page, open: isOpen, ...win }); };
@@ -299,13 +303,13 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     if (o.width) drawer.style.setProperty('--w', typeof o.width === 'number' ? o.width + 'px' : o.width);
     // Slide-in drawer: drag its inner edge to resize it (arrow keys when focused, double-click for the default size).
-    // A left/right drawer's size is its width (win.dw), a top/bottom drawer's is its height (win.dh); CSS px.
+    // A left/right drawer's size is its width, a top/bottom drawer's its height; each edge keeps its own (win.size[edge], CSS px).
     const zoom = () => (zoomOK ? clamp((o.settings ? state.uiScale : o.scale ?? 100) / 100, 0.5, 2) : 1);
-    const across = edge === 'top' || edge === 'bottom', dsKey = across ? 'dh' : 'dw';
+    const across = edge === 'top' || edge === 'bottom';
     const cols = () => o.columns ?? ((!float && across) || win.full); // every section side by side, as its own pane
     const paged = () => o.pages && !cols();
     const dsClamp = (v) => Math.round(clamp(v, across ? 160 : 240, (across ? innerHeight : innerWidth) / zoom()));
-    const setDs = (v) => { win[dsKey] = v == null ? null : dsClamp(v); save(); layout(); };
+    const setDs = (v) => { if (v == null) delete win.size[edge]; else win.size[edge] = dsClamp(v); save(); layout(); };
     const sizeOf = () => (across ? drawer.offsetHeight : drawer.offsetWidth);
     if (!float) {
       const grow = { right: 'ArrowLeft', left: 'ArrowRight', top: 'ArrowDown', bottom: 'ArrowUp' }[edge], shrink = { right: 'ArrowRight', left: 'ArrowLeft', top: 'ArrowUp', bottom: 'ArrowDown' }[edge];
@@ -346,8 +350,9 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         drawer.style.height = win.pos?.h ? win.pos.h + 'px' : '';
         place(drawer, win.pos);
       } else {
-        drawer.style.width = !across && win.dw ? dsClamp(win.dw) + 'px' : '';
-        drawer.style.height = across && win.dh ? dsClamp(win.dh) + 'px' : '';
+        const ds = win.size[edge] ? dsClamp(win.size[edge]) + 'px' : '';
+        drawer.style.width = across ? '' : ds;
+        drawer.style.height = across ? ds : '';
       }
       place(handle, win.hpos);
     }
@@ -549,7 +554,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     }
     function reset() {
       for (const k of keys) set(byKey[k], structuredClone(defaults[k]));
-      Object.assign(win, { pos: null, hpos: null, min: false, ghost: false, dw: null, dh: null, full: false });
+      Object.assign(win, { pos: null, hpos: null, min: false, ghost: false, size: {}, full: false });
       for (const s of secs()) open[s.id] = !!s.open;
       page = undefined; query = q.value = '';
       save(); layout(); render();
@@ -704,7 +709,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         sh.append(m); yes.focus();
       }),
       importSettings,
-      resetPosition: () => { win.pos = win.hpos = win.dw = win.dh = null; win.full = false; save(); layout(); render(); },
+      resetPosition: () => { win.pos = win.hpos = null; win.size = {}; win.full = false; save(); layout(); render(); },
       destroy: () => {
         destroyed = true; keep.disconnect(); ro?.disconnect(); clearInterval(urlTimer);
         root.removeEventListener('keydown', onKey, true); root.removeEventListener('resize', onResize);

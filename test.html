@@ -174,7 +174,7 @@ const ui9 = DrawerUI.create({ title: 'Wide', storageKey: 'drawer-ui-test9', open
 const s9 = ui9.host.shadowRoot, dr9 = s9.querySelector('.drawer'), gr9 = s9.querySelector('.grip'), w0 = dr9.offsetWidth;
 const gp = (t, x) => gr9.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, pointerId: 1, clientX: x }));
 gp('pointerdown', innerWidth - w0); gp('pointermove', innerWidth - w0 - 100); gp('pointerup', innerWidth - w0 - 100);
-ok('drag the drawer edge to resize it, and it is saved', dr9.offsetWidth === w0 + 100 && JSON.parse(localStorage.getItem('drawer-ui-test9')).dw === w0 + 100);
+ok('drag the drawer edge to resize it, and it is saved', dr9.offsetWidth === w0 + 100 && JSON.parse(localStorage.getItem('drawer-ui-test9')).size.right === w0 + 100);
 gr9.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); ok('arrow key widens it', dr9.offsetWidth === w0 + 120);
 gp('pointerdown', 0); gp('pointermove', innerWidth - 50); gp('pointerup', innerWidth - 50); ok('it never gets narrower than 240px', dr9.offsetWidth === 240);
 ui9.destroy();
@@ -257,7 +257,8 @@ for (const e of ['right', 'left', 'top', 'bottom']) {
   const u = DrawerUI.create({ title: 'E' + e, edge: e, items: [{ type: 'toggle', key: 'e', label: 'E' }] }), d = u.host.shadowRoot.querySelector('.drawer');
   const { e: tx, f: ty } = new DOMMatrix(getComputedStyle(d).transform);
   const L = d.offsetLeft, T = d.offsetTop, W = d.offsetWidth, H = d.offsetHeight;
-  at[e] = { right: L + W === innerWidth && T === 0 && tx === W, left: L === 0 && T === 0 && tx === -W, top: T === 0 && W === innerWidth && ty === -H, bottom: T + H === innerHeight && W === innerWidth && ty === H }[e];
+  const eq = (a, b) => Math.abs(a - b) < 1; // a 75vh drawer can be a fraction of a pixel tall, and offset* round it
+  at[e] = { right: eq(L + W, innerWidth) && T === 0 && eq(tx, W), left: L === 0 && T === 0 && eq(tx, -W), top: T === 0 && eq(W, innerWidth) && eq(ty, -H), bottom: eq(T + H, innerHeight) && eq(W, innerWidth) && eq(ty, H) }[e];
   if (!at[e]) out.push('  ' + e + ': ' + [L, T, W, H, tx, ty, innerWidth, innerHeight]);
   d.style.transition = 'none'; u.open(); at[e] = at[e] && d.classList.contains('open') && getComputedStyle(d).transform === 'none';
   u.destroy();
@@ -268,9 +269,28 @@ const u16 = DrawerUI.create({ title: 'Top', edge: 'top', storageKey: 'drawer-ui-
 const g16 = u16.host.shadowRoot.querySelector('.grip'), d16 = u16.host.shadowRoot.querySelector('.drawer');
 const gp16 = (t, y) => g16.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, pointerId: 1, clientX: 100, clientY: y }));
 gp16('pointerdown', d16.offsetHeight); gp16('pointermove', 250); gp16('pointerup', 250);
-ok('a top drawer resizes its height from its bottom edge, and saves it', d16.offsetHeight === 250 && JSON.parse(localStorage.getItem('drawer-ui-test16')).dh === 250 && g16.getAttribute('aria-orientation') === 'horizontal');
+ok('a top drawer resizes its height from its bottom edge, and saves it', d16.offsetHeight === 250 && JSON.parse(localStorage.getItem('drawer-ui-test16')).size.top === 250 && g16.getAttribute('aria-orientation') === 'horizontal');
 g16.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); ok('arrow down makes a top drawer taller', d16.offsetHeight === 270);
 u16.destroy();
+{ // 75% tall by default; every edge keeps its own size; sizes saved before 1.11 carry over
+  const K = 'drawer-ui-test19', mk = (edge) => DrawerUI.create({ title: 'Sz' + edge, edge, storageKey: K, open: true, items: [{ type: 'toggle', key: 'z', label: 'Z' }] });
+  const size = (u) => { const d = u.host.shadowRoot.querySelector('.drawer'); return [d.offsetWidth, d.offsetHeight]; };
+  const grip = (u) => u.host.shadowRoot.querySelector('.grip'), key = (u, k) => grip(u).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+  localStorage.removeItem(K);
+  let u = mk('top'); ok('top/bottom drawers start at 75% of the screen height', Math.abs(size(u)[1] - innerHeight * 0.75) <= 1);
+  key(u, 'ArrowDown'); const top = size(u)[1]; u.destroy();
+  u = mk('bottom'); const bottom0 = size(u)[1]; key(u, 'ArrowDown'); key(u, 'ArrowDown'); const bottom = size(u)[1]; u.destroy();
+  u = mk('right'); key(u, 'ArrowLeft'); const right = size(u)[0]; u.destroy();
+  u = mk('left'); const left0 = size(u)[0]; key(u, 'ArrowLeft'); const left = size(u)[0]; u.destroy();
+  ok('top and bottom keep separate heights, right and left separate widths', bottom0 === Math.round(innerHeight * 0.75) && bottom === bottom0 - 40 && top === bottom0 + 20 && left0 === 340 && left === 320 && right === 360);
+  const sv = JSON.parse(localStorage.getItem(K)).size;
+  ok('all four sizes are saved', sv.top === top && sv.bottom === bottom && sv.right === right && sv.left === left);
+  u = mk('top'); const topAgain = size(u)[1]; u.destroy(); ok('reopening an edge restores its own size', topAgain === top);
+  localStorage.setItem(K, JSON.stringify({ dw: 400, dh: 300 }));
+  const old = ['right', 'left', 'top', 'bottom'].map((e) => { const x = mk(e), v = size(x); x.destroy(); return v; });
+  ok('a width/height saved by 1.10 and older applies to both of its edges', old[0][0] === 400 && old[1][0] === 400 && old[2][1] === 300 && old[3][1] === 300);
+  localStorage.removeItem(K);
+}
 const u17 = DrawerUI.create({ title: 'Left', edge: 'left', open: true, items: [{ type: 'toggle', key: 'l', label: 'L' }] });
 const g17 = u17.host.shadowRoot.querySelector('.grip'), d17 = u17.host.shadowRoot.querySelector('.drawer');
 const gp17 = (t, x) => g17.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: 100 }));
