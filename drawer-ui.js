@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.12.0';
+  const VERSION = '1.13.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -52,7 +52,7 @@
 .q,.num{width:100%;padding:7px 10px;border-radius:8px;border:1px solid rgba(var(--ov),.08);background:var(--in);color:var(--fg);font:inherit;outline:none}
 .q:focus,.num:focus{border-color:var(--accent,#1a9fff)}
 .num{width:76px;padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums}
-.tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid rgba(var(--ov),.06);overflow:auto hidden;scrollbar-width:none}
+.tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid rgba(var(--ov),.06);overflow:auto hidden;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
 .tab{flex:1 0 48px;height:38px;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;overflow:hidden;border:0;border-radius:8px;background:transparent;color:var(--mut);font:17px system-ui,sans-serif;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s}
 .tl{display:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px system-ui,sans-serif}
 .tx .tab{container-type:inline-size}
@@ -64,7 +64,7 @@
 .t-left .main,.t-right .main{flex-direction:row}
 .t-right .main{flex-direction:row-reverse}
 .t-bottom .main{flex-direction:column-reverse}
-.t-left .tabs,.t-right .tabs{flex-direction:column;padding:10px 6px;border-bottom:0;overflow:hidden auto;scrollbar-width:none}
+.t-left .tabs,.t-right .tabs{flex-direction:column;padding:10px 6px;border-bottom:0;overflow:hidden auto}
 .t-left .tabs{border-right:1px solid rgba(var(--ov),.06)}
 .t-right .tabs{border-left:1px solid rgba(var(--ov),.06)}
 .t-bottom .tabs{border-bottom:0;border-top:1px solid rgba(var(--ov),.06)}
@@ -80,6 +80,9 @@
 .cols .phead{position:sticky;top:0;z-index:1;background:var(--bg)}
 .cols .empty{flex:1}
 .follow.cols .tabs{gap:8px}
+.follow.cols .main{overflow:auto hidden;scroll-snap-type:x proximity;scroll-padding:0 10px;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
+.follow.cols .tabs,.follow.cols .body{flex:none;width:max-content;min-width:100%;overflow:visible;scroll-snap-type:none}
+.follow.cols .body{flex:1;min-height:0}
 .pfixed.cols .body>.card{flex:0 0 max(var(--panepx),var(--panemin,280px))}
 .follow.ts-fixed.cols .body>.card,.follow.ts-fixed.cols .tab{flex:0 0 max(var(--tabpx,48px),var(--panemin,280px))}
 .follow.ts-fill.cols .tab{flex:1 0 var(--panemin,280px)}
@@ -307,9 +310,10 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const tabSize = o.tabSize === 'fixed' || o.tabSize === 'fill' ? o.tabSize : tabPos === 'left' || tabPos === 'right' ? 'fixed' : 'fill';
     // panesFollowTabs: each side-by-side pane is as wide as its tab and sits under it (top/bottom tab bar only); the two rows scroll together
     const follow = !!o.panesFollowTabs && (tabPos === 'top' || tabPos === 'bottom');
+    const main = h('div', { class: 'main' }, tabs, body); // following panes: the one scroller for the tab row and the pane row, so they move as one
     const panePx = tabSize === 'fixed' && !follow && Number.isFinite(o.panePx); // fixed tabs, panes of their own width
     const drawer = h('div', { class: `drawer t-${tabPos} ts-${tabSize}` + (follow ? ' follow' : '') + (panePx ? ' pfixed' : '') + (o.tabText ? ' tx' : '') + (float ? ' float' : ` e-${edge}`), role: 'dialog', 'aria-label': o.title },
-      head, o.search && h('div', { class: 'search' }, q), h('div', { class: 'main' }, tabs, body));
+      head, o.search && h('div', { class: 'search' }, q), main);
     const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     if (o.width) drawer.style.setProperty('--w', typeof o.width === 'number' ? o.width + 'px' : o.width);
     if (Number.isFinite(o.tabPx)) drawer.style.setProperty('--tabpx', clamp(o.tabPx, 24, 600) + 'px'); // a fixed tab's size along the bar
@@ -578,7 +582,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const markTab = () => {
       let on = new Set([page]);
       if (!host.isConnected) return; // nothing has a position yet
-      const br = body.getBoundingClientRect();
+      const br = (follow && cols() ? main : body).getBoundingClientRect();
       if (cols()) { // every pane that is mostly on screen
         on = new Set([...body.children].filter((c) => { const r = c.getBoundingClientRect(); return c.dataset.id && Math.min(r.right, br.right) - Math.max(r.left, br.left) > r.width / 2; }).map((c) => c.dataset.id));
       } else if (!paged()) {
@@ -629,7 +633,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       body.replaceChildren(...[top.length ? h('div', { class: 'card' }, top.map(control)) : null, ...cards].filter(Boolean));
       regate();
       if (query && !body.children.length) body.append(h('div', { class: 'empty' }, 'No matches'));
-      body.scrollTop = scroll; body.scrollLeft = scrollX;
+      body.scrollTop = scroll; body.scrollLeft = scrollX; // (.main keeps its own scroll: its children stay)
       markTab();
     }
     function show(v) {
@@ -647,19 +651,14 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
 
     // --- events ---
     body.addEventListener('scroll', markTab, { passive: true });
-    // Following panes: the panes lead (they snap to pane edges) and the tab bar copies them. The tab bar moves the panes
-    // only when it is somewhere we didn't put it (a touch swipe), so our own copy never moves the panes back mid-scroll.
-    let copied = 0;
-    if (follow) {
-      body.addEventListener('scroll', () => { if (cols()) { tabs.scrollLeft = body.scrollLeft; copied = tabs.scrollLeft; } }, { passive: true });
-      tabs.addEventListener('scroll', () => { if (cols() && tabs.scrollLeft !== copied) body.scrollLeft = tabs.scrollLeft; }, { passive: true });
-    }
+    main.addEventListener('scroll', markTab, { passive: true }); // following panes scroll here
     // the mouse wheel scrolls sideways where the content only scrolls sideways: a top/bottom tab bar, and the side-by-side
     // panes (over a gap, or over a pane with nothing to scroll up or down; a longer pane scrolls down first)
     const tall = (c) => c && c.scrollHeight > c.clientHeight + 1;
     for (const el of [tabs, body]) el.addEventListener('wheel', (e) => {
-      if ((el === tabs && (tabPos === 'left' || tabPos === 'right')) || (el === body && (!cols() || tall(e.target.closest('.card')))) || el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-      e.preventDefault(); (follow && cols() ? body : el).scrollLeft += e.deltaY; // following panes: the wheel moves the panes, the tab bar follows
+      const sc = follow && cols() ? main : el; // following panes: both rows scroll together in .main
+      if ((el === tabs && (tabPos === 'left' || tabPos === 'right')) || (el === body && (!cols() || tall(e.target.closest('.card')))) || sc.scrollWidth <= sc.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      e.preventDefault(); sc.scrollLeft += e.deltaY;
     }, { passive: false });
     drawer.addEventListener('keydown', (e) => { if (e.key === 'Escape') api.close(); });
     // The page (often a game) must not see clicks, keys or scrolls aimed at the drawer.

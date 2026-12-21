@@ -334,10 +334,10 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   const lined = (x) => { const t = rects(x, '.tab'), c = rects(x, '.body > .card'); return t.length === c.length && t.every((r, i) => Math.abs(r.left - c[i].left) < 1 && Math.abs(r.width - c[i].width) < 1); };
   const u = DrawerUI.create({ title: 'F', edge: 'bottom', tabSize: 'fixed', tabPx: 300, panesFollowTabs: true, open: true, sections: many(8) }), x = u.host.shadowRoot, b = x.querySelector('.body'), t = x.querySelector('.tabs');
   ok('panesFollowTabs: every pane is as wide as its tab and sits under it', lined(x) && Math.round(rects(x, '.body > .card')[0].width) === 300);
-  b.scrollLeft = 700; b.dispatchEvent(new Event('scroll')); await tick(50); // headless Edge sends no scroll events by itself
-  ok('panesFollowTabs: scrolling the panes scrolls the tab bar with them', b.scrollLeft > 0 && t.scrollLeft === b.scrollLeft && lined(x));
-  t.scrollLeft = 0; t.dispatchEvent(new Event('scroll')); await tick(50);
-  ok('panesFollowTabs: scrolling the tab bar scrolls the panes with it', b.scrollLeft === 0 && lined(x));
+  const mn = x.querySelector('.main'); mn.scrollLeft = 700;
+  ok('panesFollowTabs: tabs and panes are one scrolling row, so they always move together', mn.scrollLeft > 0 && b.scrollLeft === 0 && t.scrollLeft === 0 && lined(x));
+  mn.scrollLeft = 0; t.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, bubbles: true, cancelable: true }));
+  ok('panesFollowTabs: the wheel over the tab bar scrolls both', mn.scrollLeft > 0 && lined(x));
   u.destroy();
   const u2 = DrawerUI.create({ title: 'F2', edge: 'top', panesFollowTabs: true, open: true, sections: many(3) }), x2 = u2.host.shadowRoot;
   ok('panesFollowTabs with fill tabs: tabs and panes share the width evenly', lined(x2) && Math.abs(rects(x2, '.tab')[0].width - rects(x2, '.tab')[2].width) < 1);
