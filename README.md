@@ -3,8 +3,8 @@
 A settings panel for userscripts. One file, no dependencies, one global: `DrawerUI`.
 
 - **Two shapes:** a 340 px drawer that slides in from the right over a dimmed page (default), or a floating window (`mode: 'float'`). You drag the window by its header and resize it from the corner. It can minimize to its title bar or fade while you aren't hovering over it, and it remembers where you left it. The open/close pill can also be dragged.
-- **Controls:** pill switches, sliders (optionally with a number box), dropdowns, multi-select chips, key-combination recorders, and buttons that show a spinner, ✓ or ✕.
-- **Layout:** an icon tab bar (top or side), one long scrolling list or one page per tab, and a search box that filters controls by name.
+- **Controls:** pill switches, sliders (optionally with a number box), dropdowns, multi-select chips, color pickers and palette editors, key-combination recorders, and buttons that show a spinner, ✓ or ✕.
+- **Layout:** controls stacked or side by side (`row`), an icon tab bar (top or side), one long scrolling list or one page per tab, and a search box that filters controls by name.
 - **Extras:** a Logs tab (timestamps, levels, filter, clear, copy), stacking toast notifications, Dark / Light / Midnight / Follow-system themes, export / import / reset of settings, and userscript-manager menu commands.
 
 It renders inside a shadow root, so the page's CSS can't restyle it and its CSS can't touch the page. Clicks, keys and scrolls inside it don't reach the page, which matters on game sites. It re-attaches itself if a single-page app wipes the document.
@@ -69,7 +69,7 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `mode: 'float'` | Floating window instead of the drawer: drag the header, resize from the bottom-right corner, – minimize, ◐ fade when not hovered. Position, size and both toggles are remembered. |
 | `search: true` | Search box that filters controls by label. A section whose title matches shows all its controls. |
 | `logs: true` | Adds a Logs tab. Write to it with `ui.log()`. |
-| `settings: true` | Adds a Settings tab with the theme, a recorder to rebind the panel hotkey, the fade opacity (float mode), and Export (.json download), Copy to clipboard, Import (.json) and Reset to defaults (asks first). It stores `uiTheme`, `uiHotkey` and `uiOpacity` in `state`. |
+| `settings: true` | Adds a Settings tab with the theme, a recorder to rebind the panel hotkey, the fade opacity (float mode), and Export (.json download), Copy to clipboard, Import (.json) and Reset to defaults (asks first). It also has an accent-color picker. It stores `uiTheme`, `uiAccent`, `uiHotkey` and `uiOpacity` in `state`. |
 | `theme` | `'dark'` (default), `'light'`, `'midnight'` or `'system'`. With `settings: true` this is only the first-run choice. |
 | `onUrlChange(url, ui)` | Called when the URL changes without a page load (single-page apps). Checked twice a second. |
 | `menu: false` | Don't add "Toggle …" and "Reset … position" to the userscript manager's menu (only added when the script grants `GM_registerMenuCommand`). |
@@ -86,6 +86,9 @@ Item types (every one takes optional `info`, shown as an ⓘ tooltip):
 | `multi` | `key`, `label`, `options` (same forms as `select`) | array of the chosen values |
 | `hotkey` | `key`, `label`, `onPress(ui, state)` | key combination string. Click it, press keys; Backspace clears, Esc cancels. `onPress` runs when the combination is pressed anywhere on the page. |
 | `button` | `label`, `onClick(ui, state)`, `confirm` (question to ask first) | none. If `onClick` returns a promise, the button shows a spinner until it settles, then ✓. If it throws, the button shows ✕ and the error goes to a toast and the log. |
+| `color` | `key`, `label` | `'#rrggbb'`. A swatch that opens the browser's color picker, plus a box for typing a hex code (`#f80` works). |
+| `palette` | `key`, `label`, `max` (default 12) | array of `'#rrggbb'`. Click a swatch to edit it; hover it for × to remove; + adds a color. |
+| `row` | `items` (any of the controls above) | none. Shows its controls side by side; they wrap onto more lines when the panel is too narrow. Their keys work like any other. |
 | `log` | none | none. The log viewer, if you want it somewhere other than the `logs: true` tab. |
 | `text` | `text` (string, or `(state) => string`) | none |
 

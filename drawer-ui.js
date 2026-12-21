@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.2.1';
+  const VERSION = '1.3.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -56,13 +56,16 @@ summary::-webkit-details-marker{display:none}
 summary::after{content:'';margin-left:auto;width:7px;height:7px;border:solid var(--mut);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
 details[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
 summary:hover{background:rgba(var(--ov),.05)}
-.row,.pad,.log{border-top:1px solid rgba(var(--ov),.05)}
+.row,.pad,.log,.hrow{border-top:1px solid rgba(var(--ov),.05)}
+.hrow{display:flex;flex-wrap:wrap}
+.hrow>*{flex:1 1 110px;min-width:0;border-top:0}
+.hrow>*+*{border-left:1px solid rgba(var(--ov),.05)}
 .card>:first-child{border-top:0}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;cursor:pointer;transition:background .15s}
 .row:hover,.row:focus-within{background:rgba(var(--ov),.055)}
 .row.col{flex-direction:column;align-items:stretch;gap:8px}
 .pad{padding:10px 14px}
-.pad+.pad.btns{border-top:0;padding-top:0}
+.card>.pad+.pad.btns{border-top:0;padding-top:0}
 .line{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .val{color:var(--mut);font-weight:500;font-variant-numeric:tabular-nums}
 .i{color:var(--mut);cursor:help}
@@ -72,15 +75,23 @@ summary:hover{background:rgba(var(--ov),.05)}
 .sw:checked::after{transform:translateX(18px);background:#fff}
 input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:20px;margin:0;background:transparent;cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--accent,#1a9fff) var(--p,0%),var(--trk) var(--p,0%))}
-input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(26,159,255,.35);transition:transform .12s}
+input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#1a9fff) 35%,transparent);transition:transform .12s}
 input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
 input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--trk)}
 input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--accent,#1a9fff)}
-input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(26,159,255,.35)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#1a9fff) 35%,transparent)}
 select{width:100%;appearance:none;-webkit-appearance:none;padding:8px 30px 8px 10px;border-radius:8px;border:1px solid rgba(var(--ov),.08);background:var(--in) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa3b2' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;color:var(--fg);font:inherit;cursor:pointer;transition:border-color .15s,background-color .15s}
 select:hover{background-color:var(--in2);border-color:rgba(var(--ov),.16)}
 option{background:var(--opt);color:var(--fg)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.swatch{flex:none;width:28px;height:28px;padding:0;border:1px solid rgba(var(--ov),.2);border-radius:8px;background:none;cursor:pointer}
+.swatch::-webkit-color-swatch-wrapper{padding:0}
+.swatch::-webkit-color-swatch{border:0;border-radius:7px}
+.swatch::-moz-color-swatch{border:0;border-radius:7px}
+.hex{width:84px;text-align:left;font-family:ui-monospace,Consolas,monospace}
+.swc{position:relative;display:inline-flex}
+.swc .x{position:absolute;top:-6px;right:-6px;width:16px;height:16px;padding:0;border:0;border-radius:50%;background:var(--trk);color:var(--fg);font:11px/16px system-ui,sans-serif;cursor:pointer;opacity:0;transition:opacity .15s}
+.swc:hover .x,.swc .x:focus-visible{opacity:1}
 .chip,.key,.mini{padding:5px 11px;border-radius:999px;border:1px solid rgba(var(--ov),.1);background:var(--in);color:var(--fg);font:inherit;font-size:12.5px;cursor:pointer;transition:background .15s,border-color .15s}
 .chip:hover,.key:hover,.mini:hover{background:var(--in2)}
 .chip[aria-pressed=true]{background:var(--accent,#1a9fff);border-color:transparent;color:#fff}
@@ -159,6 +170,8 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
   // last clicked or opened goes on top. Every script @requires its own copy of this file, so the page is the only shared record.
   const panels = () => document.querySelectorAll('[data-drawer-ui]');
   const front = (host) => { for (const x of panels()) x.style.zIndex = x === host ? '2147483647' : '2147483646'; };
+  // '#abc', 'abc' or '#aabbcc' -> '#aabbcc'; anything else -> null
+  const hexOf = (x) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(x ?? '').trim()); return m ? '#' + (m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]).toLowerCase() : null; };
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const CSS_escape = (x) => (root.CSS?.escape ? root.CSS.escape(x) : String(x).replace(/["\\]/g, '\\$&'));
@@ -171,9 +184,10 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const builtin = [];
     if (o.logs) builtin.push({ id: '_logs', icon: '📜', title: 'Logs', items: [{ type: 'log', label: 'Logs' }] });
     if (o.settings) {
-      state.uiTheme ??= o.theme || 'dark'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35;
+      state.uiTheme ??= o.theme || 'dark'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35; state.uiAccent ??= o.accent || '#1a9fff';
       builtin.push({ id: '_settings', icon: '🛠️', title: 'Settings', items: [
         { type: 'select', key: 'uiTheme', label: 'Theme', options: [['dark', 'Dark'], ['light', 'Light'], ['midnight', 'Midnight (OLED)'], ['system', 'Follow system']] },
+        { type: 'color', key: 'uiAccent', label: 'Accent color' },
         { type: 'hotkey', key: 'uiHotkey', label: 'Open / close panel' },
         ...(float ? [{ type: 'slider', key: 'uiOpacity', label: 'Faded opacity (◐)', min: 10, max: 100, step: 5, input: true }] : []),
         { type: 'button', label: 'Export settings (.json)', onClick: () => exportJson() },
@@ -184,9 +198,10 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     }
     const secs = () => [...sections, ...builtin];
 
-    const items = [...(o.items || []), ...secs().flatMap((s) => s.items || [])];
+    const flat = (its) => its.flatMap((it) => (it.type === 'row' ? flat(it.items || []) : [it])); // a row's controls are items too
+    const items = flat([...(o.items || []), ...secs().flatMap((s) => s.items || [])]);
     const byKey = Object.fromEntries(items.filter((it) => it.key).map((it) => [it.key, it])), keys = Object.keys(byKey);
-    for (const it of items) if (it.key && !(it.key in state)) state[it.key] = it.type === 'toggle' ? false : it.type === 'slider' ? it.min ?? 0 : it.type === 'multi' ? [] : '';
+    for (const it of items) if (it.key && !(it.key in state)) state[it.key] = it.type === 'toggle' ? false : it.type === 'slider' ? it.min ?? 0 : it.type === 'multi' || it.type === 'palette' ? [] : it.type === 'color' ? '#000000' : '';
     const defaults = structuredClone(Object.fromEntries(keys.map((k) => [k, state[k]])));
     const same = (a, b) => typeof a === typeof b && Array.isArray(a) === Array.isArray(b); // saved/imported values must match the default's type
     const saved = o.storageKey ? storage.get(o.storageKey, null) : null;
@@ -220,7 +235,6 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       head, o.search && h('div', { class: 'search' }, q), h('div', { class: 'main' }, tabs, body));
     const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     if (o.width) drawer.style.setProperty('--w', typeof o.width === 'number' ? o.width + 'px' : o.width);
-    if (o.accent) host.style.setProperty('--accent', o.accent);
     sh.append(h('style', {}, CSS), dim, handle, drawer, toasts);
 
     // --- window layout: position, size, minimize, fade, theme ---
@@ -231,6 +245,8 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     }
     function layout() {
       host.dataset.theme = state.uiTheme || o.theme || 'dark';
+      const accent = o.settings ? hexOf(state.uiAccent) : o.accent;
+      if (accent) host.style.setProperty('--accent', accent);
       const hk = hot();
       hintEl.textContent = hk ? `${(hk === o.hotkey && o.hotkeyLabel) || keyLabel(hk)} or Esc` : 'Esc closes';
       if (float) {
@@ -349,6 +365,25 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         } }, it.label);
         return h('div', { class: 'pad btns' }, b);
       }
+      if (it.type === 'row') return h('div', { class: 'hrow' }, (it.items || []).map(control)); // controls side by side, wrapping when narrow
+      if (it.type === 'color') {
+        const pick = h('input', { type: 'color', class: 'swatch', value: hexOf(v) || '#000000', 'aria-label': it.label });
+        const hex = h('input', { type: 'text', class: 'num hex', value: hexOf(v) || '', maxLength: 7, spellcheck: false, 'aria-label': `${it.label} (hex)` });
+        pick.addEventListener('input', () => { set(it, pick.value); hex.value = pick.value; });
+        hex.addEventListener('change', () => { const c = hexOf(hex.value); if (c) { set(it, c); pick.value = c; } hex.value = hexOf(state[it.key]) || ''; });
+        return h('div', { class: 'row', title: it.info }, h('span', {}, it.label, tip(it)), h('span', { class: 'line' }, hex, pick));
+      }
+      if (it.type === 'palette') {
+        const cur = () => (Array.isArray(state[it.key]) ? state[it.key] : []).map(hexOf).filter(Boolean);
+        const box = h('div', { class: 'chips' });
+        const draw = () => box.replaceChildren(...cur().map((c, i) => {
+          const pick = h('input', { type: 'color', class: 'swatch', value: c, title: c, 'aria-label': `${it.label}: color ${i + 1}` });
+          pick.addEventListener('input', () => { const a = cur(); a[i] = pick.value; pick.title = pick.value; set(it, a); }); // no redraw: it would close the picker
+          return h('span', { class: 'swc' }, pick, h('button', { type: 'button', class: 'x', title: 'Remove', 'aria-label': `Remove color ${i + 1}`, onclick: () => { set(it, cur().filter((_, j) => j !== i)); draw(); } }, '×'));
+        }), ...(cur().length < (it.max ?? 12) ? [h('button', { type: 'button', class: 'chip', title: 'Add a color', 'aria-label': `Add a color to ${it.label}`, onclick: () => { set(it, [...cur(), cur().at(-1) || '#1a9fff']); draw(); } }, '+')] : []));
+        draw();
+        return h('div', { class: 'row col', title: it.info }, h('span', {}, it.label, tip(it)), box);
+      }
       if (it.type === 'text') return h('div', { class: 'pad muted' }, typeof it.text === 'function' ? it.text(state) : it.text);
       if (it.type === 'log') {
         const list = h('div', { class: 'log', role: 'log' }, logs.filter(logMatch).map(logRow));
@@ -409,7 +444,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       }
       for (const b of tabs.children) b.classList.toggle('on', b.dataset.id === on);
     };
-    const hit = (it) => [it.label, typeof it.text === 'string' && it.text].some((x) => x && String(x).toLowerCase().includes(query));
+    const hit = (it) => (it.type === 'row' ? (it.items || []).some(hit) : null) || [it.label, typeof it.text === 'string' && it.text].some((x) => x && String(x).toLowerCase().includes(query));
     function render() {
       const scroll = body.scrollTop, all = secs();
       if (!o.pages) page = undefined;

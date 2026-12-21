@@ -57,6 +57,9 @@
       //   { type: 'select', key, label, options }                one choice
       //   { type: 'multi',  key, label, options }                array of choices
       //   { type: 'hotkey', key, label, onPress(ui, state) }     recordable shortcut
+      //   { type: 'color',  key, label }                         '#rrggbb'
+      //   { type: 'palette', key, label, max }                   array of '#rrggbb'
+      //   { type: 'row',    items: [...] }                       any controls side by side
       //   { type: 'button', label, onClick(ui, state), confirm } async onClick gets a spinner and ✓
       //   { type: 'text',   text }                                note, or (state) => text
       // Add the key's default to `state` above and do the work in onChange.

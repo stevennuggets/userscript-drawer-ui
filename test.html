@@ -134,6 +134,27 @@ ok('the panel opened last is on top', ui6.host.style.zIndex > ui5.host.style.zIn
 ui5.host.shadowRoot.querySelector('.drawer').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
 ok('clicking a panel brings it to the front', ui5.host.style.zIndex > ui6.host.style.zIndex);
 ui6.destroy();
+const st7 = {}, ui7 = DrawerUI.create({ title: 'Colors', settings: true, state: st7, open: true, items: [
+  { type: 'color', key: 'c', label: 'Color' },
+  { type: 'palette', key: 'pal', label: 'Palette', max: 3 },
+  { type: 'row', items: [{ type: 'toggle', key: 'r1', label: 'Left' }, { type: 'button', label: 'Right' }, { type: 'slider', key: 'r2', label: 'Third', min: 5 }] }] });
+const s7 = ui7.host.shadowRoot, $7 = (x) => s7.querySelector(x), all7 = (x) => [...s7.querySelectorAll(x)];
+ok('color/palette/row defaults', st7.c === '#000000' && Array.isArray(st7.pal) && st7.r1 === false && st7.r2 === 5);
+const hx = $7('.hex'); hx.value = 'ABC'; hx.dispatchEvent(new Event('change'));
+ok('hex box accepts short hex', st7.c === '#aabbcc' && $7('.row .swatch').value === '#aabbcc');
+hx.value = 'nope'; hx.dispatchEvent(new Event('change')); ok('bad hex is refused', st7.c === '#aabbcc' && hx.value === '#aabbcc');
+const sw7 = $7('.row .swatch'); sw7.value = '#112233'; sw7.dispatchEvent(new Event('input')); ok('color picker sets state', st7.c === '#112233' && hx.value === '#112233');
+const add = () => all7('.chips .chip').at(-1); add().click(); add().click();
+ok('palette adds colors', st7.pal.length === 2 && all7('.swc').length === 2);
+const p2 = all7('.swc .swatch')[1]; p2.value = '#ff0000'; p2.dispatchEvent(new Event('input')); ok('palette edits one color', st7.pal.join() === '#1a9fff,#ff0000');
+add().click(); ok('palette stops at max', st7.pal.length === 3 && !all7('.chips .chip').some((b) => b.textContent === '+'));
+all7('.swc .x')[0].click(); ok('palette removes a color', st7.pal.join() === '#ff0000,#ff0000' && all7('.swc').length === 2);
+const hr = $7('.hrow'); ok('row puts controls side by side', hr.children.length === 3 && hr.children[0].getBoundingClientRect().top === hr.children[1].getBoundingClientRect().top);
+hr.querySelector('input[type=checkbox]').click(); ok('controls in a row work', st7.r1 === true);
+s7.querySelector('.tab[data-id=_settings]')?.click();
+const acc = all7('details[data-id=_settings] .hex')[0]; acc.value = '#22cc88'; acc.dispatchEvent(new Event('change'));
+ok('accent color setting recolors the panel', st7.uiAccent === '#22cc88' && ui7.host.style.getPropertyValue('--accent') === '#22cc88');
+ui7.destroy();
 ui5.host.remove(); await tick(); ok('SPA: re-attaches if the page removes it', ui5.host.isConnected);
 ui5.destroy(); await tick(); ok('destroy stays gone', !ui5.host.isConnected);
 window.GM_getValue = (k) => (k === 'gmk' ? { v: 2 } : undefined); window.GM_setValue = (k, v) => (window.gmSet = [k, v]);

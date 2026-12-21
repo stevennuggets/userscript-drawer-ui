@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         drawer-ui playground
 // @namespace    https://github.com/stevennuggets/userscript-drawer-ui
-// @version      1.1
+// @version      1.2
 // @description  Try every drawer-ui feature on any site. Click the "drawer-ui playground" pill (top right) or press \.
 // @match        *://*/*
 // @noframes
@@ -18,6 +18,7 @@
   const state = {
     mode: 'float', tabs: 'side', pages: true, // Layout tab: rebuilds the panel
     on: true, amount: 40, choice: 'b', picks: ['x'], combo: 'Alt+Shift+KeyT', // Controls tab
+    color: '#ff6b6b', palette: ['#1a9fff', '#3ecf8e', '#f5b942'], bold: false, size: 'm', // Colors tab
   };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const LAYOUT = ['mode', 'tabs', 'pages'];
@@ -44,18 +45,33 @@
           { type: 'text', text: 'Floating window: drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered. The pill can be dragged too.' },
         ] },
         { id: 'controls', icon: '🎛️', title: 'Controls', items: [
-          { type: 'toggle', key: 'on', label: 'A switch' },
+          { type: 'row', items: [ // side by side
+            { type: 'toggle', key: 'on', label: 'A switch' },
+            { type: 'button', label: 'Next to it', onClick: () => ui.toast('Buttons fit in rows too') },
+          ] },
           { type: 'slider', key: 'amount', label: 'Slider with a number box', min: 0, max: 100, step: 5, input: true },
           { type: 'select', key: 'choice', label: 'Dropdown', options: [['a', 'Option A'], ['b', 'Option B'], ['c', 'Option C']] },
           { type: 'multi', key: 'picks', label: 'Multi-select', options: [['x', 'X'], ['y', 'Y'], ['z', 'Z']] },
           { type: 'hotkey', key: 'combo', label: 'Shortcut (click to rebind)', onPress: () => ui.toast('Your shortcut works', 'success') },
           { type: 'text', text: (s) => `Values: ${JSON.stringify({ on: s.on, amount: s.amount, choice: s.choice, picks: s.picks })}` },
         ] },
+        { id: 'colors', icon: '🎨', title: 'Colors', items: [
+          { type: 'color', key: 'color', label: 'One color', info: 'Pick it, or type a hex code like #f80' },
+          { type: 'palette', key: 'palette', label: 'Palette (click a swatch to edit, × removes, + adds)', max: 8 },
+          { type: 'row', items: [
+            { type: 'toggle', key: 'bold', label: 'Bold' },
+            { type: 'select', key: 'size', label: 'Size', options: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']] },
+          ] },
+          { type: 'text', text: (s) => `Palette: ${s.palette.join(' ') || 'empty'}` },
+          { type: 'text', text: 'The panel\'s own accent color is in Settings 🛠️.' },
+        ] },
         { id: 'feedback', icon: '🔔', title: 'Feedback', items: [
-          { type: 'button', label: 'Toast: info', onClick: () => ui.toast('Something happened') },
-          { type: 'button', label: 'Toast: success', onClick: () => ui.toast('It worked', 'success') },
-          { type: 'button', label: 'Toast: warning', onClick: () => ui.toast('Careful', 'warn') },
-          { type: 'button', label: 'Toast: error (stays until clicked)', onClick: () => ui.toast('It broke', 'error', 0) },
+          { type: 'row', items: [ // four buttons in a row: they wrap to two lines when the panel is narrow
+            { type: 'button', label: 'Info', onClick: () => ui.toast('Something happened') },
+            { type: 'button', label: 'Success', onClick: () => ui.toast('It worked', 'success') },
+            { type: 'button', label: 'Warning', onClick: () => ui.toast('Careful', 'warn') },
+            { type: 'button', label: 'Error', info: 'Stays until clicked', onClick: () => ui.toast('It broke', 'error', 0) },
+          ] },
           { type: 'button', label: 'Slow action (2 s spinner)', onClick: () => sleep(2000) },
           { type: 'button', label: 'Failing action', onClick: async () => { await sleep(800); throw new Error('This action failed on purpose'); } },
           { type: 'button', label: 'Action that asks first', confirm: 'Really do the thing?', onClick: () => ui.toast('Did the thing', 'success') },
