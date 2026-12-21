@@ -23,7 +23,8 @@
   // --- the script's own work ---
   const apply = () => {
     document.body.style.zoom = state.zoom / 100;
-    document.documentElement.style.filter = state.theme === 'dark' ? 'invert(1) hue-rotate(180deg)' : '';
+    // on <body>, not <html>: the panel sits next to <body>, and a filter on <html> would invert the panel and unpin it from the screen
+    document.body.style.filter = state.theme === 'dark' ? 'invert(1) hue-rotate(180deg)' : '';
     document.querySelectorAll('[class*="ad-"]').forEach((el) => (el.style.display = state.hideAds ? 'none' : ''));
     document.querySelectorAll('video').forEach((el) => (el.playbackRate = state.speed));
   };

@@ -52,7 +52,7 @@ ok('hotkey opens', ui.isOpen());
 $('.dim').click(); ok('backdrop closes', !ui.isOpen());
 state.speed = 2; ui.render(); ok('render() shows state changed in code', $('input[type=range]').value === '2');
 const ui2 = DrawerUI.create({ title: 'Test', storageKey: 'drawer-ui-test', state: { speed: 0, level: 0 }, sections: [
-  { id: 'a', title: 'Alpha', items: [{ type: 'slider', key: 'speed', label: 'S' }, { type: 'select', key: 'level', label: 'L', options: [1] }] }] });
+  { id: 'a', title: 'Alpha', items: [{ type: 'slider', key: 'speed', label: 'S' }, { type: 'select', key: 'level', label: 'L', options: [1, 4] }] }] });
 ok('reload restores values of the same type, including ones set in code before render()', ui2.state.level === 4 && ui2.state.speed === 2);
 ui2.destroy(); ok('destroy removes it', !ui2.host.isConnected);
 localStorage.removeItem('drawer-ui-test3');
@@ -183,6 +183,35 @@ ok('the width survives a reload', ui9b.host.shadowRoot.querySelector('.drawer').
 ui9b.host.shadowRoot.querySelector('.grip').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); ok('double-click resets it', ui9b.host.shadowRoot.querySelector('.drawer').offsetWidth === w0);
 ui9b.destroy();
 ok('the floating window has no edge grip (it has its corner)', !s5.querySelector('.grip'));
+// audit fixes
+const st10 = { k: '' }, ui10 = DrawerUI.create({ title: 'Rec', state: st10, open: true, items: [{ type: 'hotkey', key: 'k', label: 'K' }] });
+ui10.host.shadowRoot.querySelector('.key').click(); ui10.close();
+let blocked = false; const probe = (e) => (blocked = e.defaultPrevented); addEventListener('keydown', probe);
+kd('KeyA'); removeEventListener('keydown', probe);
+ok('closing the panel stops a shortcut recording: the next key reaches the page', st10.k === '' && !blocked && ui10.host.shadowRoot.querySelector('.key').textContent === 'None');
+ui10.destroy();
+localStorage.setItem('drawer-ui-test11', JSON.stringify({ values: { every: 1, mode: 'removed', picks: ['a', 'gone'], c: 'red', pal: ['#fff', 'x'] } }));
+const st11 = { every: 1000, mode: 'a', picks: [] }, ui11 = DrawerUI.create({ title: 'Fit', storageKey: 'drawer-ui-test11', state: st11, items: [
+  { type: 'slider', key: 'every', label: 'E', min: 250, max: 5000 }, { type: 'select', key: 'mode', label: 'M', options: ['a', 'b'] },
+  { type: 'multi', key: 'picks', label: 'P', options: ['a', 'b'] }, { type: 'color', key: 'c', label: 'C' }, { type: 'palette', key: 'pal', label: 'Pal' }] });
+ok('saved values must fit their control', st11.every === 250 && st11.mode === 'a' && st11.picks.join() === 'a' && st11.c === '#000000' && st11.pal.join() === '#ffffff');
+ui11.destroy();
+localStorage.removeItem('drawer-ui-test12'); let late = 0;
+const secs12 = [{ id: 'a', title: 'A', items: [{ type: 'toggle', key: 't', label: 'T' }] }];
+const ui12 = DrawerUI.create({ title: 'Late', storageKey: 'drawer-ui-test12', state: {}, sections: secs12 });
+secs12.push({ id: 'b', title: 'B', items: [{ type: 'slider', key: 'n', label: 'N', min: 5 }, { type: 'hotkey', key: 'hk', label: 'H', onPress: () => late++ }] });
+ui12.render();
+ok('a control added later gets its default', ui12.state.n === 5 && ui12.state.hk === '');
+const r12 = ui12.host.shadowRoot.querySelector('details[data-id=b] input[type=range]'); r12.value = 40; r12.dispatchEvent(new Event('input'));
+ui12.state.hk = 'KeyJ'; ui12.render(); kd('KeyJ');
+ok('a control added later is saved and its hotkey fires', JSON.parse(localStorage.getItem('drawer-ui-test12')).values.n === 40 && late === 1);
+ui12.destroy();
+const secs12b = [{ id: 'a', title: 'A', items: [{ type: 'toggle', key: 't', label: 'T' }] }];
+const ui12b = DrawerUI.create({ title: 'Late', storageKey: 'drawer-ui-test12', state: {}, sections: secs12b });
+ok('its saved value survives a reload where it is added late again', JSON.parse(localStorage.getItem('drawer-ui-test12')).values.n === 40);
+secs12b.push({ id: 'b', title: 'B', items: [{ type: 'slider', key: 'n', label: 'N', min: 5 }] }); ui12b.render();
+ok('and comes back when the control is added', ui12b.state.n === 40);
+ui12b.destroy();
 ui5.host.remove(); await tick(); ok('SPA: re-attaches if the page removes it', ui5.host.isConnected);
 ui5.destroy(); await tick(); ok('destroy stays gone', !ui5.host.isConnected);
 window.GM_getValue = (k) => (k === 'gmk' ? { v: 2 } : undefined); window.GM_setValue = (k, v) => (window.gmSet = [k, v]);

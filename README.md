@@ -61,7 +61,7 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `items` | Controls shown above the sections. |
 | `sections` | `[{ id, icon, title, open, items }]`. `open` is the first-run state; after that the user's choice is remembered. |
 | `onChange(key, value, state, ui)` | Called after any control changes. |
-| `storageKey` | Save to `localStorage`. On load, a saved value only replaces a default of the same type. |
+| `storageKey` | Save to `localStorage`. On load and on import, a saved value only replaces the default if it has the same type and fits the control: slider values are clamped to `min`/`max`, and dropdown and multi-select values must be among the options. |
 | `hotkey` / `hotkeyLabel` | Key combination that toggles the panel, like `'Backquote'` or `'Alt+Shift+KeyS'` (modifiers `Ctrl+Alt+Shift+Meta+` in that order, then a `KeyboardEvent.code`), and how to show it in the header. Ignored while typing in a text field. |
 | `open` | Start open (first run only when `storageKey` is set). |
 | `onToggle(isOpen, ui)` | Called when it opens or closes. |

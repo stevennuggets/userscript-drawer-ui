@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.5.0';
+  const VERSION = '1.5.1';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -204,19 +204,42 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const secs = () => [...sections, ...builtin];
 
     const flat = (its) => its.flatMap((it) => (it.type === 'row' ? flat(it.items || []) : [it])); // a row's controls are items too
-    const items = flat([...(o.items || []), ...secs().flatMap((s) => s.items || [])]);
-    const byKey = Object.fromEntries(items.filter((it) => it.key).map((it) => [it.key, it])), keys = Object.keys(byKey);
-    for (const it of items) if (it.key && !(it.key in state)) state[it.key] = it.type === 'toggle' ? false : it.type === 'slider' ? it.min ?? 0 : it.type === 'multi' || it.type === 'palette' ? [] : it.type === 'color' ? '#000000' : '';
-    const defaults = structuredClone(Object.fromEntries(keys.map((k) => [k, state[k]])));
-    const same = (a, b) => typeof a === typeof b && Array.isArray(a) === Array.isArray(b); // saved/imported values must match the default's type
+    const blank = (it) => (it.type === 'toggle' ? false : it.type === 'slider' ? it.min ?? 0 : it.type === 'multi' || it.type === 'palette' ? [] : it.type === 'color' ? '#000000' : '');
+    const optVals = (it) => [...(it.type === 'select' && it.placeholder != null ? [''] : []), ...(it.options || []).map((x) => (Array.isArray(x) ? x[0] : x))];
+    const isOpt = (it, v) => optVals(it).some((ov) => String(ov) === String(v));
+    // A value from storage or an import file (the page can write its own localStorage, a file can say anything):
+    // it must have the default's type and fit the control. Returns the value to use, or undefined to keep the current one.
+    function accept(k, v) {
+      const it = byKey[k], cur = state[k];
+      if (typeof v !== typeof cur || Array.isArray(v) !== Array.isArray(cur)) return undefined;
+      if (it.type === 'slider') return Number.isFinite(v) ? clamp(v, it.min ?? 0, it.max ?? 100) : undefined;
+      if (it.type === 'select') return isOpt(it, v) ? v : undefined;
+      if (it.type === 'multi') return v.filter((x) => isOpt(it, x));
+      if (it.type === 'color') return hexOf(v) ?? undefined;
+      if (it.type === 'palette') return v.map(hexOf).filter(Boolean);
+      return v;
+    }
     const saved = o.storageKey ? storage.get(o.storageKey, null) : null;
-    if (saved?.values) for (const k of keys) if (k in saved.values && same(saved.values[k], state[k])) state[k] = saved.values[k];
-    const open = {};
-    for (const s of secs()) open[s.id] = saved?.sections?.[s.id] ?? !!s.open;
+    const open = {}, defaults = {};
+    let items = [], byKey = {}, keys = [];
+    function refresh() { // collect the items again: render() calls this, so controls a script adds later get defaults, saved values and hotkeys
+      items = flat([...(o.items || []), ...secs().flatMap((s) => s.items || [])]);
+      byKey = Object.fromEntries(items.filter((it) => it.key).map((it) => [it.key, it]));
+      keys = Object.keys(byKey);
+      for (const k of keys) {
+        if (k in defaults) continue; // seen before
+        if (!(k in state)) state[k] = blank(byKey[k]);
+        defaults[k] = structuredClone(state[k]);
+        const v = saved?.values && k in saved.values ? accept(k, saved.values[k]) : undefined;
+        if (v !== undefined) state[k] = v;
+      }
+      for (const s of secs()) if (!(s.id in open)) open[s.id] = saved?.sections?.[s.id] ?? !!s.open;
+    }
+    refresh();
     const okPos = (p) => (p && typeof p === 'object' ? p : null);
     const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost, dw: Number.isFinite(saved?.dw) ? saved.dw : null }; // window, pill and drawer-width layout
     let page = saved?.page, isOpen = saved?.open ?? !!o.open, status = o.status || '', destroyed = false, query = '', dragged = 0;
-    const values = () => Object.fromEntries(keys.map((k) => [k, state[k]]));
+    const values = () => ({ ...(saved?.values && typeof saved.values === 'object' ? saved.values : {}), ...Object.fromEntries(keys.map((k) => [k, state[k]])) });
     const save = () => { if (o.storageKey) storage.set(o.storageKey, { values: values(), sections: open, page, open: isOpen, ...win }); };
     const hot = () => (o.settings ? state.uiHotkey : o.hotkey) || '';
 
@@ -325,6 +348,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const tip = (it) => (it.info ? h('span', { class: 'i', title: it.info }, ' ⓘ') : null);
     const blur = (e) => e.target.blur(); // hand the keyboard back to the page (games) after a click on a switch or a pick from a list
     let recording = null; // { it, b } while a hotkey button waits for a key combination
+    const stopRecording = (b) => { const r = recording; if (r && (!b || r.b === b)) { recording = null; showKey(r.it, r.b); } };
     const showKey = (it, b) => { const rec = recording?.b === b; b.textContent = rec ? 'Press keys…' : state[it.key] ? keyLabel(state[it.key]) : 'None'; b.classList.toggle('rec', rec); };
     const logs = [];
     let logList = null, logFilter = '';
@@ -372,7 +396,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
           })));
       }
       if (it.type === 'hotkey') {
-        const b = h('button', { type: 'button', class: 'key', onclick: () => {
+        const b = h('button', { type: 'button', class: 'key', onblur: () => stopRecording(b), onclick: () => {
           const prev = recording;
           recording = prev?.b === b ? null : { it, b };
           if (prev) showKey(prev.it, prev.b);
@@ -448,8 +472,8 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
           const data = JSON.parse(await f.files[0].text());
           const vals = data && typeof data.values === 'object' ? data.values : data;
           if (!vals || typeof vals !== 'object') throw new Error('not a settings file');
-          const ok = keys.filter((k) => k in vals && same(vals[k], state[k]));
-          for (const k of ok) set(byKey[k], vals[k]);
+          const ok = keys.filter((k) => k in vals && accept(k, vals[k]) !== undefined);
+          for (const k of ok) set(byKey[k], accept(k, vals[k]));
           render();
           api.toast(`Imported ${ok.length} setting${ok.length === 1 ? '' : 's'}`, 'success');
         } catch (err) { api.toast(`Import failed: ${err.message}`, 'error'); }
@@ -477,6 +501,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     };
     const hit = (it) => (it.type === 'row' ? (it.items || []).some(hit) : null) || [it.label, typeof it.text === 'string' && it.text].some((x) => x && String(x).toLowerCase().includes(query));
     function render() {
+      refresh();
       gates = [];
       const scroll = body.scrollTop, all = secs();
       if (!o.pages) page = undefined;
@@ -509,6 +534,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     function show(v) {
       if (destroyed) return;
       isOpen = v; save();
+      if (!v) stopRecording();
       if (v) front(host);
       if (!host.isConnected) document.documentElement.append(host); // the page may have replaced <body>
       drawer.classList.toggle('open', v); dim.classList.toggle('on', v && !float); handle.classList.toggle('hide', v);
