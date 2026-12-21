@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.5.0';
+  const VERSION = '2.5.1';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten.
@@ -264,12 +264,17 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
   const CSS_escape = (x) => (root.CSS?.escape ? root.CSS.escape(x) : String(x).replace(/["\\]/g, '\\$&'));
   const optVals = (it) => [...(it.type === 'select' && it.placeholder != null ? [''] : []), ...(it.options || []).map((x) => (Array.isArray(x) ? x[0] : x))];
   const isOpt = (it, v) => optVals(it).some((ov) => String(ov) === String(v));
+  // The option that matches v (a dropdown only hands out text), in the default's type; the empty choice stays ''. undefined: not an option.
+  const optOf = (it, v, def) => {
+    const ov = optVals(it).find((x) => String(x) === String(v));
+    return ov === undefined || ov === '' ? ov : typeof def === 'number' && Number.isFinite(+ov) ? +ov : typeof def === 'string' && def !== '' ? String(ov) : ov;
+  };
   // A value from storage or an import file (the page can write its own localStorage, a file can say anything):
   // it must have the current value's type and fit the control. Returns the value to use, or undefined to keep the current one.
   function fit(it, cur, v) {
+    if (it.type === 'select') return optOf(it, v, cur); // before the type check: '' (the placeholder) fits a number
     if (typeof v !== typeof cur || Array.isArray(v) !== Array.isArray(cur)) return undefined;
     if (it.type === 'slider') return Number.isFinite(v) ? clamp(v, it.min ?? 0, it.max ?? 100) : undefined;
-    if (it.type === 'select') return isOpt(it, v) ? v : undefined;
     if (it.type === 'multi') return v.filter((x) => isOpt(it, x));
     if (it.type === 'color') return hexOf(v) ?? undefined;
     if (it.type === 'palette') return v.map(hexOf).filter(Boolean);
@@ -349,7 +354,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
 
     const flat = (its) => its.flatMap((it) => (it.type === 'row' ? flat(it.items || []) : [it])); // a row's controls are items too
     const blank = (it) => (it.type === 'toggle' ? false : it.type === 'slider' ? it.min ?? 0 : it.type === 'multi' || it.type === 'palette' ? [] : it.type === 'color' ? '#000000' : '');
-    const accept = (k, v) => fit(byKey[k], state[k], v);
+    const accept = (k, v) => fit(byKey[k], defaults[k], v);
     const saved = o._saved || (o.storageKey ? storage.get(o.storageKey, null) : null); // _saved: a layout rebuild hands over the old panel's state
     const sv = valuesOf(saved);
     const known = o._known || {}; // key -> its value (JSON) as this tab last loaded or saved it, see save()
@@ -597,7 +602,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       }
       if (it.type === 'select') {
         const opts = [...(it.placeholder != null ? [['', it.placeholder]] : []), ...(it.options || []).map((x) => (Array.isArray(x) ? x : [x, x]))];
-        const s = h('select', { onchange: (e) => { set(it, typeof state[it.key] === 'number' ? +s.value : s.value); blur(e); } },
+        const s = h('select', { onchange: (e) => { set(it, optOf(it, s.value, defaults[it.key])); blur(e); } },
           opts.map(([ov, t]) => h('option', { value: ov, selected: String(v) === String(ov) }, t)));
         return h('label', { class: 'row col', title: it.info }, h('span', {}, it.label, tip(it)), s);
       }
@@ -710,6 +715,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     }
 
     // --- sections, tabs, search ---
+    let stepped = null; // id of the tab last picked, for stepTab()
     const markTab = () => {
       let on = new Set([page]);
       if (!host.isConnected) return; // nothing has a position yet
@@ -737,6 +743,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       else if (!all.some((s) => s.id === page)) page = all[0]?.id; // first run, or the saved page is gone (kept while columns show every page)
       tabs.replaceChildren(...(all.length > 1 ? all.map((s) => h('button', { type: 'button', class: 'tab', title: s.title, 'aria-label': s.title, 'data-id': s.id, onclick: () => {
         if (query) { query = q.value = ''; render(); }
+        stepped = s.id;
         if (cols()) { // bring that pane into view and flash it
           const c = body.querySelector(`.card[data-id="${CSS_escape(s.id)}"]`);
           c.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
@@ -803,7 +810,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       const m = h('div', { class: 'modal', onclick: (e) => e.target === m && done(false) },
         h('div', { class: 'box', role: 'alertdialog', 'aria-label': label }, content,
           h('div', { class: 'acts' }, buttons.map(([text, v, cls]) => h('button', { type: 'button', class: 'mini ' + cls, onclick: () => done(v) }, text)))));
-      sh.append(m); (m.querySelector('input') || [...m.querySelectorAll('.mini')].at(-1)).focus();
+      sh.append(m); (m.querySelector('input') || m.querySelector('.no')).focus(); // on Cancel: a double press must not confirm
     });
     // The browser's color picker can't be used with a gamepad: A on a swatch opens this instead
     async function padColor(sw) {
@@ -837,17 +844,20 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       let used = false;
       for (const it of items) if (it.type === 'hotkey' && it.onPress && state[it.key] === c && !isOff(it)) { e.preventDefault(); it.onPress(api, state); used = true; }
       if (!used && c === 'Escape' && (modal() || (isOpen && aimed()))) { e.preventDefault(); e.stopPropagation(); if (!cancelModal()) api.close(); return; } // focus is often on the page
-      if (!used && isOpen && aimed() && o.tabKeys !== false && (c === 'KeyQ' || c === 'KeyE')) { e.preventDefault(); e.stopPropagation(); stepTab(c === 'KeyE' ? 1 : -1); } // Q / E: previous / next tab
+      if (!used && isOpen && aimed() && !modal() && o.tabKeys !== false && (c === 'KeyQ' || c === 'KeyE')) { e.preventDefault(); e.stopPropagation(); stepTab(c === 'KeyE' ? 1 : -1); } // Q / E: previous / next tab
     };
     // A floating window can stay open over a game: Q / E and Esc are for it only while the mouse is over it or it has focus
     // The pad doesn't count the mouse: a pad player leaves it lying anywhere, and A would flip switches during the game
     const padAimed = () => !float || win.full || !!modal() || !!padAt || (!!sh.activeElement && sh.activeElement !== handle);
     const aimed = () => padAimed() || drawer.matches(':hover');
-    // previous/next tab; with several panes on screen, from the first (back) or last (forward) of them
+    // previous/next tab: from the last one picked, else the section with the focus, else the lit ones (several can be: the first going back, the last
+    // going forward). Lit tabs alone get stuck: with every section on screen, nothing scrolls and they never change.
+    for (const ev of ['focusin', 'pointerdown', 'wheel']) drawer.addEventListener(ev, () => { stepped = null; }, { passive: true, capture: true }); // the user went somewhere else
     function stepTab(d) {
       const b = [...tabs.children], on = b.map((x, i) => (x.classList.contains('on') ? i : -1)).filter((i) => i >= 0);
       if (b.length < 2) return;
-      const i = !on.length ? (d > 0 ? 0 : b.length - 1) : d > 0 ? (Math.max(...on) + 1) % b.length : (Math.min(...on) - 1 + b.length) % b.length;
+      const from = paged() ? -1 : b.findIndex((x) => x.dataset.id === (stepped ?? sh.activeElement?.closest('.card')?.dataset.id));
+      const i = from >= 0 ? (from + d + b.length) % b.length : !on.length ? (d > 0 ? 0 : b.length - 1) : d > 0 ? (Math.max(...on) + 1) % b.length : (Math.min(...on) - 1 + b.length) % b.length;
       const id = b[i].dataset.id;
       b[i].click();
       return id;
@@ -895,14 +905,16 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (!v && cur.tagName === 'SELECT') return padPick(cur, fwd ? 1 : -1);
       if (v && cur === logList && (fwd ? cur.scrollHeight - cur.clientHeight - cur.scrollTop > 1 : cur.scrollTop > 0)) { cur.scrollTop += cur.clientHeight * (fwd ? 0.4 : -0.4); return; } // at its end, move on
       const box = (e) => { const r = e.getBoundingClientRect(); return v ? [r.top, r.bottom, r.left, r.right] : [r.left, r.right, r.top, r.bottom]; };
-      const [a, b, lo, hi] = box(cur), reg = regionOf(cur);
+      const [a, b, lo, hi] = box(cur), reg = regionOf(cur), card = cur.closest('.card');
       const best = (list) => list.map((e) => { // nearest in that direction; being off to the side counts double
         const [a2, b2, lo2, hi2] = box(e), gap = fwd ? a2 - b : a - b2;
-        return { e, gap, score: gap + 2 * Math.max(0, lo2 - hi, lo - hi2) };
-      }).filter((x) => x.e !== cur && x.gap >= -2).sort((x, y) => x.score - y.score)[0]?.e;
+        return { e, gap, level: lo2 < hi && hi2 > lo, score: gap + 2 * Math.max(0, lo2 - hi, lo - hi2) };
+      }).filter((x) => x.e !== cur && x.gap >= -2 && (v || x.level || !card || x.e.closest('.card') !== card)).sort((x, y) => x.score - y.score)[0]?.e;
       const sideBar = tabPos === 'left' || tabPos === 'right';
-      // the same region first (scrolled-away rows overlap the header on paper); up/down never jumps into a side tab bar
-      padFocus(best(n.filter((e) => regionOf(e) === reg)) || best(n.filter((e) => regionOf(e) !== reg && !(v && sideBar && tabs.contains(e)))));
+      // Left/right stays level within a section (it may cross to another pane). The same region comes first (scrolled-away rows overlap the
+      // header on paper); after that, up/down never jumps into a side tab bar, and left/right only goes between one and the body.
+      const other = (r) => r !== reg && (v ? !(sideBar && r === 1) : sideBar && r > 0 && reg > 0);
+      padFocus(best(n.filter((e) => regionOf(e) === reg)) || best(n.filter((e) => other(regionOf(e)))));
     }
     function padPick(sel, d) { // next/previous option, wrapping around
       if (!sel.options.length) return;

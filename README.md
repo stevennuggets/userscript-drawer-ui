@@ -101,7 +101,7 @@ Item types (every one takes optional `info`, shown as an ⓘ tooltip):
 |---|---|---|
 | `toggle` | `key`, `label` | boolean |
 | `slider` | `key`, `label`, `min`, `max`, `step`, `format(v)`, `input: true` (editable number box instead of the formatted value), `presets: [..]` (one-click values shown under it, the current one highlighted), `live: false` (apply the value when the slider is let go, not while dragging) | number |
-| `select` | `key`, `label`, `options` (`['a', 'b']` or `[[value, text]]`), `placeholder` (adds a `''` choice) | keeps the type of the current value: numbers stay numbers |
+| `select` | `key`, `label`, `options` (`['a', 'b']` or `[[value, text]]`), `placeholder` (adds a `''` choice) | the picked option, in the type of the default: numbers stay numbers. The `placeholder` choice is always `''` |
 | `multi` | `key`, `label`, `options` (same forms as `select`) | array of the chosen values |
 | `hotkey` | `key`, `label`, `onPress(ui, state)` | key combination string. Click it, press keys; Backspace clears, Esc cancels. `onPress` runs when the combination is pressed anywhere on the page. |
 | `button` | `label`, `onClick(ui, state)`, `confirm` (question to ask first) | none. If `onClick` returns a promise, the button shows a spinner until it settles, then ✓. If it throws, the button shows ✕ and the error goes to a toast and the log. |
