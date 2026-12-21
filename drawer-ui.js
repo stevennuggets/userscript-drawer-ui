@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.6.0';
+  const VERSION = '1.7.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -16,12 +16,12 @@
 *{box-sizing:border-box}
 .dim{position:fixed;inset:0;z-index:2147483645;background:rgba(6,8,12,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s ease}
 .dim.on{opacity:1;pointer-events:auto}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:var(--w,340px);max-width:100vw;z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;border-left:1px solid rgba(var(--ov),.08);box-shadow:-12px 0 32px rgba(0,0,0,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateX(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:var(--w,340px);max-width:calc(100vw / var(--z,1));z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;border-left:1px solid rgba(var(--ov),.08);box-shadow:-12px 0 32px rgba(0,0,0,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateX(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s}
 .drawer.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .grip{position:absolute;left:-4px;top:0;bottom:0;width:8px;z-index:1;cursor:ew-resize;touch-action:none;outline:none}
 .grip::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:var(--accent,#1a9fff);opacity:0;transition:opacity .15s}
 .grip:hover::after,.grip:focus-visible::after,.grip.drag::after{opacity:1}
-.drawer.float{top:calc(56px + var(--n,0) * 36px);right:calc(var(--n,0) * 36px);bottom:auto;height:var(--h,480px);max-height:100vh;min-width:240px;min-height:140px;border:1px solid rgba(var(--ov),.1);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.45);overflow:hidden;resize:both;transform:scale(.97);opacity:0;transition:transform .18s,opacity .18s,visibility 0s linear .18s}
+.drawer.float{top:calc(56px + var(--n,0) * 36px);right:calc(var(--n,0) * 36px);bottom:auto;height:var(--h,480px);max-height:calc(100vh / var(--z,1) - 56px - var(--n,0) * 36px);min-width:240px;min-height:140px;border:1px solid rgba(var(--ov),.1);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.45);overflow:hidden;resize:both;transform:scale(.97);opacity:0;transition:transform .18s,opacity .18s,visibility 0s linear .18s}
 .drawer.float.open{transform:none;opacity:1;transition:transform .18s,opacity .18s}
 .float .head{cursor:move;touch-action:none}
 .float.min{height:auto!important;min-height:0;resize:none}
@@ -178,6 +178,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
   // '#abc', 'abc' or '#aabbcc' -> '#aabbcc'; anything else -> null
   const hexOf = (x) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(x ?? '').trim()); return m ? '#' + (m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]).toLowerCase() : null; };
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+  const zoomOK = !!root.CSS?.supports?.('zoom', '2'); // CSS zoom: every current browser; Firefox only from 126
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const CSS_escape = (x) => (root.CSS?.escape ? root.CSS.escape(x) : String(x).replace(/["\\]/g, '\\$&'));
 
@@ -189,9 +190,11 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const builtin = [];
     if (o.logs) builtin.push({ id: '_logs', icon: '📜', title: 'Logs', items: [{ type: 'log', label: 'Logs' }] });
     if (o.settings) {
-      state.uiTheme ??= o.theme || 'dark'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35; state.uiAccent ??= o.accent || '#1a9fff';
+      state.uiTheme ??= o.theme || 'dark'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35; state.uiAccent ??= o.accent || '#1a9fff'; state.uiScale ??= o.scale || 100;
       builtin.push({ id: '_settings', icon: '🛠️', title: 'Settings', items: [
         { type: 'select', key: 'uiTheme', label: 'Theme', options: [['dark', 'Dark'], ['light', 'Light'], ['midnight', 'Midnight (OLED)'], ['system', 'Follow system']] },
+        { type: 'slider', key: 'uiScale', label: 'Size (DPI scale, %)', min: 50, max: 200, step: 5, input: true, disabled: !zoomOK,
+          info: zoomOK ? 'Makes the whole panel bigger or smaller, like a display scaling setting' : 'Needs a newer browser (CSS zoom)' },
         { type: 'color', key: 'uiAccent', label: 'Accent color' },
         { type: 'hotkey', key: 'uiHotkey', label: 'Open / close panel' },
         ...(float ? [{ type: 'slider', key: 'uiOpacity', label: 'Faded opacity (◐)', min: 10, max: 100, step: 5, input: true }] : []),
@@ -264,7 +267,8 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     if (o.width) drawer.style.setProperty('--w', typeof o.width === 'number' ? o.width + 'px' : o.width);
     // Slide-in drawer: drag its left edge to resize it (arrow keys when focused, double-click for the default width)
-    const dwClamp = (w) => Math.round(clamp(w, 240, innerWidth));
+    const zoom = () => (zoomOK ? clamp((o.settings ? state.uiScale : o.scale ?? 100) / 100, 0.5, 2) : 1);
+    const dwClamp = (w) => Math.round(clamp(w, 240, innerWidth / zoom())); // CSS px
     const setDw = (w) => { win.dw = w == null ? null : dwClamp(w); save(); layout(); };
     if (!float) {
       const grip = h('div', { class: 'grip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize panel', title: 'Drag to resize, double-click to reset', tabindex: 0,
@@ -273,7 +277,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         onpointerdown: (e) => {
           if (e.button !== 0) return;
           e.preventDefault(); grip.classList.add('drag');
-          track(grip, e, (ev) => { drawer.style.width = dwClamp(innerWidth - ev.clientX) + 'px'; }, () => { grip.classList.remove('drag'); setDw(drawer.offsetWidth); });
+          track(grip, e, (ev) => { drawer.style.width = dwClamp((innerWidth - ev.clientX) / zoom()) + 'px'; }, () => { grip.classList.remove('drag'); setDw(drawer.offsetWidth); });
         } });
       drawer.prepend(grip);
     }
@@ -282,11 +286,12 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     // --- window layout: position, size, minimize, fade, theme ---
     function place(el, p) { // move el to p.x/p.y, kept on screen; no p: back to its CSS corner
       if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y)) { el.style.left = el.style.top = el.style.right = ''; return; }
-      const x = clamp(p.x, 0, innerWidth - Math.min(el.offsetWidth, innerWidth)), y = clamp(p.y, 0, innerHeight - Math.min(el.offsetHeight, 40));
-      Object.assign(el.style, { left: x + 'px', top: y + 'px', right: 'auto' });
+      const z = zoom(), x = clamp(p.x, 0, innerWidth - Math.min(el.offsetWidth * z, innerWidth)), y = clamp(p.y, 0, innerHeight - Math.min(el.offsetHeight * z, 40)); // p is in screen px
+      Object.assign(el.style, { left: x / z + 'px', top: y / z + 'px', right: 'auto' });
     }
     function layout() {
       host.dataset.theme = state.uiTheme || o.theme || 'dark';
+      host.style.zoom = zoom(); host.style.setProperty('--z', zoom()); // first: everything below measures the zoomed panel
       const accent = o.settings ? hexOf(state.uiAccent) : o.accent;
       if (accent) host.style.setProperty('--accent', accent);
       const hk = hot();
@@ -319,7 +324,8 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         }, () => {
           if (!moved) return;
           dragged = Date.now(); // the click that ends a drag must not open or toggle anything
-          win[key] = { ...win[key], x: parseFloat(el.style.left), y: parseFloat(el.style.top) };
+          const b = el.getBoundingClientRect(); // screen px, so a saved position means the same spot at any zoom
+          win[key] = { ...win[key], x: Math.round(b.left), y: Math.round(b.top) };
           save();
         });
       });
@@ -330,7 +336,8 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const ro = !float || !root.ResizeObserver ? null : new ResizeObserver(() => {
       const s = { w: drawer.offsetWidth, h: drawer.offsetHeight };
       if (win.min || !isOpen || !sized || (s.w === sized.w && s.h === sized.h)) { if (!win.min) sized = s; return; }
-      if (s.h >= innerHeight || s.w >= innerWidth) { sized = s; return; } // squeezed by a small browser window, not resized by the user
+      const cs = getComputedStyle(drawer);
+      if (s.h >= parseFloat(cs.maxHeight) - 1 || s.w >= parseFloat(cs.maxWidth) - 1) { sized = s; return; } // squeezed by a small browser window, not resized by the user
       sized = s; win.pos = { ...win.pos, ...s }; save();
     });
     ro?.observe(drawer);

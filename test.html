@@ -220,6 +220,23 @@ ok('import: the panel shows imported values', ui13.host.shadowRoot.querySelector
 let bad = 0; for (const x of [null, 'text', 5, [1, 2]]) { try { ui13.importSettings(x); } catch { bad++; } }
 ok('import: something that is not a settings object is refused', bad === 4);
 ui13.destroy();
+localStorage.removeItem('drawer-ui-test14');
+const st14 = {}, ui14 = DrawerUI.create({ title: 'Zoom', mode: 'float', settings: true, storageKey: 'drawer-ui-test14', state: st14, open: true, items: [{ type: 'toggle', key: 'z', label: 'Z' }] });
+const s14 = ui14.host.shadowRoot, dr14 = s14.querySelector('.drawer'), rect14 = () => dr14.getBoundingClientRect();
+ok('scale defaults to 100%', st14.uiScale === 100 && ui14.host.style.zoom === '1');
+const sc = [...s14.querySelectorAll('details[data-id=_settings] input[type=number]')].find((x) => x.getAttribute('aria-label').startsWith('Size'));
+sc.value = '150'; sc.dispatchEvent(new Event('change'));
+ok('the DPI slider zooms the whole panel', st14.uiScale === 150 && ui14.host.style.zoom === '1.5' && Math.round(rect14().width) === Math.round(dr14.offsetWidth * 1.5));
+const hd14 = s14.querySelector('.head'), pe14 = (t, x, y) => hd14.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
+const b14 = rect14(); pe14('pointerdown', b14.left + 30, b14.top + 10); pe14('pointermove', 70, 50); pe14('pointerup', 70, 50);
+ok('dragging lands where the mouse is, zoomed', Math.round(rect14().left) === 40 && Math.round(rect14().top) === 40 && JSON.parse(localStorage.getItem('drawer-ui-test14')).pos.x === 40);
+pe14('pointerdown', 70, 50); pe14('pointermove', 99999, 99999); pe14('pointerup', 99999, 99999);
+ok('a zoomed window is still kept on screen', Math.round(rect14().right) <= innerWidth && rect14().top < innerHeight);
+sc.value = '999'; sc.dispatchEvent(new Event('change')); ok('scale is limited to 200%', st14.uiScale === 200 && ui14.host.style.zoom === '2');
+ui14.destroy();
+const ui15 = DrawerUI.create({ title: 'Z2', scale: 125, open: true, items: [{ type: 'toggle', key: 'y', label: 'Y' }] });
+ok('scale option without a Settings tab', ui15.host.style.zoom === '1.25');
+ui15.destroy();
 ui5.host.remove(); await tick(); ok('SPA: re-attaches if the page removes it', ui5.host.isConnected);
 ui5.destroy(); await tick(); ok('destroy stays gone', !ui5.host.isConnected);
 window.GM_getValue = (k) => (k === 'gmk' ? { v: 2 } : undefined); window.GM_setValue = (k, v) => (window.gmSet = [k, v]);
