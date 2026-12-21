@@ -62,6 +62,7 @@
       //   { type: 'row',    items: [...] }                       any controls side by side
       //   { type: 'button', label, onClick(ui, state), confirm } async onClick gets a spinner and ✓
       //   { type: 'text',   text }                                note, or (state) => text
+      // Any item can take disabled: true or (state) => boolean to grey it out.
       // Add the key's default to `state` above and do the work in onChange.
       { id: 'main', icon: '🏠', title: 'Main', items: [
         { type: 'toggle', key: 'hideAds', label: 'Hide ads', info: 'Hides elements whose class contains "ad-"' },
@@ -70,9 +71,10 @@
       ] },
       { id: 'auto', icon: '🤖', title: 'Automation', items: [
         { type: 'toggle', key: 'autoRun', label: 'Scan automatically' },
-        { type: 'slider', key: 'interval', label: 'Every (ms)', min: 250, max: 10000, step: 250, input: true },
-        { type: 'multi', key: 'targets', label: 'Look for', options: [['links', 'Links'], ['images', 'Images'], ['videos', 'Videos']] },
-        { type: 'select', key: 'strategy', label: 'Order', options: [['oldest', 'Oldest first'], ['newest', 'Newest first'], ['random', 'Random']] },
+        // disabled: greyed out and unusable while the function returns true, here while the switch above is off
+        { type: 'slider', key: 'interval', label: 'Every (ms)', min: 250, max: 10000, step: 250, input: true, disabled: (s) => !s.autoRun },
+        { type: 'multi', key: 'targets', disabled: (s) => !s.autoRun, label: 'Look for', options: [['links', 'Links'], ['images', 'Images'], ['videos', 'Videos']] },
+        { type: 'select', key: 'strategy', disabled: (s) => !s.autoRun, label: 'Order', options: [['oldest', 'Oldest first'], ['newest', 'Newest first'], ['random', 'Random']] },
         { type: 'hotkey', key: 'runKey', label: 'Scan shortcut', onPress: () => runOnce() },
       ] },
       { id: 'look', icon: '🎨', title: 'Visuals', items: [

@@ -155,6 +155,20 @@ s7.querySelector('.tab[data-id=_settings]')?.click();
 const acc = all7('details[data-id=_settings] .hex')[0]; acc.value = '#22cc88'; acc.dispatchEvent(new Event('change'));
 ok('accent color setting recolors the panel', st7.uiAccent === '#22cc88' && ui7.host.style.getPropertyValue('--accent') === '#22cc88');
 ui7.destroy();
+let fired8 = 0;
+const st8 = { on: false }, ui8 = DrawerUI.create({ title: 'Gate', state: st8, open: true, items: [
+  { type: 'toggle', key: 'on', label: 'Enable' },
+  { type: 'slider', key: 'amt', label: 'Amount', input: true, disabled: (s) => !s.on },
+  { type: 'hotkey', key: 'hk', label: 'Key', disabled: (s) => !s.on, onPress: () => fired8++ },
+  { type: 'row', items: [{ type: 'button', label: 'Never', disabled: true }, { type: 'toggle', key: 'free', label: 'Free' }] }] });
+const s8 = ui8.host.shadowRoot, $8 = (x) => s8.querySelector(x), amt = () => $8('input[type=range]').closest('.gate');
+ok('greyed out while the switch is off', amt().classList.contains('off') && amt().inert);
+ok('static disabled: true is greyed, its neighbor in the row is not', $8('.btn').closest('.gate').classList.contains('off') && !$8('.hrow .row').closest('.gate'));
+st8.hk = 'Alt+KeyQ'; kd('KeyQ', { altKey: true }); ok('a greyed-out hotkey does not fire', fired8 === 0);
+$8('input[type=checkbox]').click(); ok('turning the switch on enables it at once', !amt().classList.contains('off') && !amt().inert);
+kd('KeyQ', { altKey: true }); ok('and its hotkey fires', fired8 === 1);
+$8('input[type=checkbox]').click(); ui8.render(); ok('greyed again after render', amt().classList.contains('off'));
+ui8.destroy();
 ui5.host.remove(); await tick(); ok('SPA: re-attaches if the page removes it', ui5.host.isConnected);
 ui5.destroy(); await tick(); ok('destroy stays gone', !ui5.host.isConnected);
 window.GM_getValue = (k) => (k === 'gmk' ? { v: 2 } : undefined); window.GM_setValue = (k, v) => (window.gmSet = [k, v]);

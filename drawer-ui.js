@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -92,6 +92,8 @@ option{background:var(--opt);color:var(--fg)}
 .swc{position:relative;display:inline-flex}
 .swc .x{position:absolute;top:-6px;right:-6px;width:16px;height:16px;padding:0;border:0;border-radius:50%;background:var(--trk);color:var(--fg);font:11px/16px system-ui,sans-serif;cursor:pointer;opacity:0;transition:opacity .15s}
 .swc:hover .x,.swc .x:focus-visible{opacity:1}
+.gate{transition:opacity .2s,filter .2s}
+.gate.off{opacity:.4;filter:grayscale(1);pointer-events:none}
 .chip,.key,.mini{padding:5px 11px;border-radius:999px;border:1px solid rgba(var(--ov),.1);background:var(--in);color:var(--fg);font:inherit;font-size:12.5px;cursor:pointer;transition:background .15s,border-color .15s}
 .chip:hover,.key:hover,.mini:hover{background:var(--in2)}
 .chip[aria-pressed=true]{background:var(--accent,#1a9fff);border-color:transparent;color:#fff}
@@ -293,7 +295,11 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     root.addEventListener('resize', onResize);
 
     // --- controls ---
-    const set = (it, v) => { state[it.key] = v; save(); layout(); it.onChange?.(v, state, api); o.onChange?.(it.key, v, state, api); };
+    const set = (it, v) => { state[it.key] = v; save(); layout(); regate(); it.onChange?.(v, state, api); o.onChange?.(it.key, v, state, api); };
+    // Greyed out: an item with disabled: true or (state) => boolean is dimmed and can't be used (inert) while it's true.
+    const isOff = (it) => (typeof it.disabled === 'function' ? !!it.disabled(state) : !!it.disabled);
+    let gates = []; // [element, item] for every rendered item that has `disabled`
+    const regate = () => { for (const [el, it] of gates) { const off = isOff(it); el.classList.toggle('off', off); el.inert = off; } };
     const paint = (r) => r.style.setProperty('--p', `${((r.value - r.min) / (r.max - r.min || 1)) * 100}%`);
     const fmt = (it, v) => (it.format ? it.format(v) : String(v));
     const tip = (it) => (it.info ? h('span', { class: 'i', title: it.info }, ' ⓘ') : null);
@@ -308,6 +314,11 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const logRow = (l) => h('div', { class: l.level }, h('time', {}, stamp(l)), ' ', h('b', { class: 'lv' }, l.level.toUpperCase()), ' ', l.msg);
 
     function control(it) {
+      const el = build(it);
+      if (it.disabled != null) for (const e of [el].flat()) { e.classList.add('gate'); gates.push([e, it]); }
+      return el;
+    }
+    function build(it) {
       const v = state[it.key];
       if (it.type === 'toggle') {
         return h('label', { class: 'row', title: it.info }, h('span', {}, it.label, tip(it)),
@@ -446,6 +457,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     };
     const hit = (it) => (it.type === 'row' ? (it.items || []).some(hit) : null) || [it.label, typeof it.text === 'string' && it.text].some((x) => x && String(x).toLowerCase().includes(query));
     function render() {
+      gates = [];
       const scroll = body.scrollTop, all = secs();
       if (!o.pages) page = undefined;
       else if (!all.some((s) => s.id === page)) page = all[0]?.id; // first run, or the saved page is gone
@@ -469,6 +481,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
           return d;
         });
       body.replaceChildren(...[top.length ? h('div', { class: 'card' }, top.map(control)) : null, ...cards].filter(Boolean));
+      regate();
       if (query && !body.children.length) body.append(h('div', { class: 'empty' }, 'No matches'));
       body.scrollTop = scroll;
       markTab();
@@ -505,7 +518,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !/^(checkbox|range|radio|button)$/.test(t.type || ''))) return; // typing
       const c = combo(e);
       if (c === hot()) { e.preventDefault(); return api.toggle(); }
-      for (const it of items) if (it.type === 'hotkey' && it.onPress && state[it.key] === c) { e.preventDefault(); it.onPress(api, state); }
+      for (const it of items) if (it.type === 'hotkey' && it.onPress && state[it.key] === c && !isOff(it)) { e.preventDefault(); it.onPress(api, state); }
     };
     root.addEventListener('keydown', onKey, true);
     // SPA resilience: if the page wipes <html>'s children, put the panel back

@@ -96,6 +96,8 @@ Item types (every one takes optional `info`, shown as an ⓘ tooltip):
 
 Any control may also have its own `onChange(value, state, ui)`.
 
+Any item, including a `row`, can be greyed out with `disabled: true`, or `disabled: (state) => boolean` to follow other settings. For example, `disabled: (s) => !s.autoRun` greys a slider out while the `autoRun` switch is off and brings it back as soon as the switch is turned on. A greyed-out item can't be clicked, focused or typed into, and a greyed-out `hotkey` doesn't fire. If you change `state` in code, call `ui.render()` to update it.
+
 `ui` methods:
 
 - `open()`, `close()`, `toggle()`, `isOpen()`
