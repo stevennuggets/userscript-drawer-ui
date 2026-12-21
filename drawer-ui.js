@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.3.1';
+  const VERSION = '2.3.2';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten.
@@ -628,8 +628,8 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
           h('input', { type: 'search', class: 'q', placeholder: 'Filter logs…', 'aria-label': 'Filter logs', value: logFilter, oninput: (e) => {
             logFilter = e.target.value.toLowerCase(); list.replaceChildren(...logs.filter(logMatch).map(logRow));
           } }),
-          h('button', { type: 'button', class: 'mini', onclick: () => api.clearLog() }, 'Clear'),
-          h('button', { type: 'button', class: 'mini', onclick: () => copyText([versionLabel, ...logs.map(logText)].join('\n')).catch((err) => api.toast(`Copy failed: ${err.message}`, 'error')) }, 'Copy')),
+          h('button', { type: 'button', class: 'mini', onclick: () => copyText([versionLabel, ...logs.map(logText)].join('\n')).catch((err) => api.toast(`Copy failed: ${err.message}`, 'error')) }, 'Copy'), // first: a gamepad lands here, and a quick A must not clear the log
+          h('button', { type: 'button', class: 'mini', onclick: () => api.clearLog() }, 'Clear')),
         h('div', { class: 'ver' }, versionLabel), list];
       }
       throw new Error(`DrawerUI: unknown item type "${it.type}"`);
