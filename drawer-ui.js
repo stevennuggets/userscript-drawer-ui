@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.1.1';
+  const VERSION = '2.2.0';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten, --ov the "r,g,b" of the few remaining overlays.
@@ -35,7 +35,7 @@
 .drawer.float.open{transform:none;opacity:1;transition:transform .15s,opacity .15s}
 .float .head{cursor:move;touch-action:none}
 .float.min{height:auto!important;min-height:0;resize:none}
-.min .main,.min .search{display:none}
+.min .main,.min .search,.min .hints{display:none}
 .float.ghost.open:not(:hover):not(:focus-within){opacity:var(--ghost,.35)}
 .drawer.full{inset:0!important;width:auto!important;height:auto!important;max-width:none;max-height:none;border:0;border-radius:0;resize:none}
 .full .grip{display:none}
@@ -89,6 +89,10 @@
 .follow.ts-fill.cols .tab{flex:1 0 var(--panemin,280px)}
 .card.flash{animation:flash .7s}
 @keyframes flash{from{border-color:var(--accent,#1a9fff)}}
+.hints{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 14px;padding:7px 16px;background:var(--card);border-top:1px solid var(--bd);color:var(--mut);font-size:11px}
+.hint{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;transition:opacity .12s}
+.hint kbd{min-width:18px;padding:1px 5px;border:1px solid var(--mut);border-radius:var(--r);color:var(--fg);font:700 10px/14px var(--font);text-align:center}
+.float:not(.full):not(:hover):not(:focus-within) .hint.aim{opacity:.4}
 .empty{padding:24px;text-align:center;color:var(--mut)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:calc(var(--r) * 1.5);margin:0 0 8px;overflow:hidden}
 summary,.phead{list-style:none;display:flex;align-items:center;gap:10px;padding:11px 14px;font-weight:700;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
@@ -361,6 +365,21 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const panePx = tabSize === 'fixed' && !follow && Number.isFinite(o.panePx); // fixed tabs, panes of their own width
     const drawer = h('div', { class: `drawer t-${tabPos} ts-${tabSize}` + (follow ? ' follow' : '') + (panePx ? ' pfixed' : '') + (o.tabText ? ' tx' : '') + (float ? ' float' : ` e-${edge}`), role: 'dialog', 'aria-label': o.title },
       head, o.search && h('div', { class: 'search' }, q), main);
+    const hints = o.hints === false ? null : h('div', { class: 'hints', 'aria-hidden': 'true' });
+    if (hints) drawer.append(hints);
+    let onPad = false; // the last input came from a gamepad: the hints name its buttons
+    const setPad = (v) => { if (v !== onPad) { onPad = v; drawHints(); } };
+    // aim: binds a floating window only takes while the user is at it (dimmed otherwise, see aimed())
+    function drawHints() {
+      if (!hints) return;
+      const hk = hot(), hint = (keys, text, aim) => h('span', { class: 'hint' + (aim ? ' aim' : '') }, keys.map((k) => h('kbd', {}, k)), text);
+      hints.replaceChildren(...[
+        (onPad || o.tabKeys !== false) && tabs.children.length > 1 && hint(onPad ? ['LB', 'RB'] : ['Q', 'E'], 'Switch tab', true),
+        hint([onPad ? 'B' : 'Esc'], 'Close', true),
+        onPad ? hint(['View'], 'Open / close') : hk && hint([hotLabel(hk)], 'Open / close'),
+      ].filter(Boolean));
+    }
+    const hotLabel = (hk) => (hk === o.hotkey && o.hotkeyLabel) || keyLabel(hk);
     const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     if (o.width) drawer.style.setProperty('--w', typeof o.width === 'number' ? o.width + 'px' : o.width);
     const tabPx = tabPos === 'left' || tabPos === 'right' ? o.sideTabPx ?? o.tabPx : o.tabPx; // side bars have their own size; tabPx alone sets both
@@ -405,7 +424,8 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       const rad = o.settings ? state.uiRadius : o.radius; // corners: controls get this, cards 1.5x, the window 2x
       if (Number.isFinite(rad)) host.style.setProperty('--r', clamp(rad, 0, 12) + 'px');
       const hk = hot();
-      hintEl.textContent = hk ? `${(hk === o.hotkey && o.hotkeyLabel) || keyLabel(hk)} or Esc` : 'Esc closes';
+      hintEl.textContent = hints ? '' : hk ? `${hotLabel(hk)} or Esc` : 'Esc closes'; // the hint bar says it already
+      drawHints();
       drawer.classList.toggle('full', win.full); drawer.classList.toggle('cols', cols());
       fullBtn.classList.toggle('on', win.full); fullBtn.setAttribute('aria-pressed', String(win.full));
       fullBtn.title = fullBtn.ariaLabel = win.full ? 'Exit fullscreen' : 'Fullscreen';
@@ -677,6 +697,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         d.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
       } }, h('span', { class: s.icon ? 'ic' : 'ic letter', 'aria-hidden': 'true' }, s.icon || s.title[0]), o.tabText ? h('span', { class: 'tl' }, s.title) : null)) : [])); // tabText: the name shows once the tab is wide enough
       tabs.style.display = all.length > 1 ? '' : 'none';
+      drawHints();
       // While searching: every section, as flat cards holding only the matches (a section whose title matches keeps all its items)
       const its = (s) => (!query || s.title.toLowerCase().includes(query) ? s.items || [] : (s.items || []).filter(hit));
       const flat = (s) => h('div', { class: 'card', 'data-id': s.id }, h('div', { class: 'phead' }, s.icon ? h('span', { 'aria-hidden': 'true' }, s.icon) : null, s.title), its(s).map(control));
@@ -724,6 +745,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     for (const ev of KEYS) host.addEventListener(ev, (e) => e.stopPropagation());
     const onKey = (e) => {
       if (!e.code) return;
+      setPad(false);
       if (recording) { // a hotkey button is waiting: this key is the new binding
         e.preventDefault(); e.stopPropagation();
         if (/^(Control|Alt|Shift|Meta|OS)/.test(e.code)) return; // a modifier alone: wait for the real key
@@ -761,6 +783,8 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (destroyed) return;
       let pads;
       try { pads = [...(navigator.getGamepads() || [])].filter(Boolean); } catch { return; } // the site blocks gamepads (Permissions-Policy): stay off
+      if (pads.some((g) => g.buttons.some((b) => b.pressed))) setPad(true);
+      else if (!pads.length) setPad(false); // unplugged
       for (const g of pads) for (const k in PAD) {
         const id = g.index + ':' + k, down = !!g.buttons[k]?.pressed;
         if (down && !padDown[id]) PAD[k]();

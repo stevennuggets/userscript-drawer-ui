@@ -404,6 +404,10 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   ok('columns() is off in a window and on in fullscreen', !was && f.columns());
   f.destroy();
 }
+{ // button hints
+  const keys = (o) => { const u = DrawerUI.create({ title: 'Hint', hotkey: 'F8', sections: many(2), ...o }), k = [...u.host.shadowRoot.querySelectorAll('.hints kbd')].map((e) => e.textContent).join(); u.destroy(); return k; };
+  ok('button hints name the keys that work, and hints: false hides them', keys({}) === 'Q,E,Esc,F8' && keys({ tabKeys: false }) === 'Esc,F8' && keys({ hints: false }) === '');
+}
 { // layout: true
   localStorage.removeItem('drawer-ui-test20');
   const st = {}, u = DrawerUI.create({ title: 'Lay', layout: true, logs: true, settings: true, storageKey: 'drawer-ui-test20', state: st, open: true, sections: many(2) });
