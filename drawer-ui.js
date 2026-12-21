@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -18,6 +18,9 @@
 .dim.on{opacity:1;pointer-events:auto}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:var(--w,340px);max-width:100vw;z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;border-left:1px solid rgba(var(--ov),.08);box-shadow:-12px 0 32px rgba(0,0,0,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateX(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s}
 .drawer.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.grip{position:absolute;left:-4px;top:0;bottom:0;width:8px;z-index:1;cursor:ew-resize;touch-action:none;outline:none}
+.grip::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:var(--accent,#1a9fff);opacity:0;transition:opacity .15s}
+.grip:hover::after,.grip:focus-visible::after,.grip.drag::after{opacity:1}
 .drawer.float{top:calc(56px + var(--n,0) * 36px);right:calc(var(--n,0) * 36px);bottom:auto;height:var(--h,480px);max-height:100vh;min-width:240px;min-height:140px;border:1px solid rgba(var(--ov),.1);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.45);overflow:hidden;resize:both;transform:scale(.97);opacity:0;transition:transform .18s,opacity .18s,visibility 0s linear .18s}
 .drawer.float.open{transform:none;opacity:1;transition:transform .18s,opacity .18s}
 .float .head{cursor:move;touch-action:none}
@@ -211,7 +214,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const open = {};
     for (const s of secs()) open[s.id] = saved?.sections?.[s.id] ?? !!s.open;
     const okPos = (p) => (p && typeof p === 'object' ? p : null);
-    const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost }; // floating window and pill layout
+    const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost, dw: Number.isFinite(saved?.dw) ? saved.dw : null }; // window, pill and drawer-width layout
     let page = saved?.page, isOpen = saved?.open ?? !!o.open, status = o.status || '', destroyed = false, query = '', dragged = 0;
     const values = () => Object.fromEntries(keys.map((k) => [k, state[k]]));
     const save = () => { if (o.storageKey) storage.set(o.storageKey, { values: values(), sections: open, page, open: isOpen, ...win }); };
@@ -237,6 +240,23 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       head, o.search && h('div', { class: 'search' }, q), h('div', { class: 'main' }, tabs, body));
     const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     if (o.width) drawer.style.setProperty('--w', typeof o.width === 'number' ? o.width + 'px' : o.width);
+    // Slide-in drawer: drag its left edge to resize it (arrow keys when focused, double-click for the default width)
+    const dwClamp = (w) => Math.round(clamp(w, 240, innerWidth));
+    const setDw = (w) => { win.dw = w == null ? null : dwClamp(w); save(); layout(); };
+    if (!float) {
+      const grip = h('div', { class: 'grip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize panel', title: 'Drag to resize, double-click to reset', tabindex: 0,
+        ondblclick: () => setDw(null),
+        onkeydown: (e) => { const d = { ArrowLeft: 20, ArrowRight: -20 }[e.key]; if (d) { e.preventDefault(); setDw(drawer.offsetWidth + d); } },
+        onpointerdown: (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault(); grip.classList.add('drag');
+          try { grip.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
+          const move = (ev) => { drawer.style.width = dwClamp(innerWidth - ev.clientX) + 'px'; };
+          const up = () => { grip.classList.remove('drag'); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); setDw(drawer.offsetWidth); };
+          grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+        } });
+      drawer.prepend(grip);
+    }
     sh.append(h('style', {}, CSS), dim, handle, drawer, toasts);
 
     // --- window layout: position, size, minimize, fade, theme ---
@@ -258,7 +278,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         drawer.style.width = win.pos?.w ? win.pos.w + 'px' : '';
         drawer.style.height = win.pos?.h ? win.pos.h + 'px' : '';
         place(drawer, win.pos);
-      }
+      } else drawer.style.width = win.dw ? dwClamp(win.dw) + 'px' : '';
       place(handle, win.hpos);
     }
     function draggable(grip, el, key) {
@@ -438,7 +458,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     }
     function reset() {
       for (const k of keys) set(byKey[k], structuredClone(defaults[k]));
-      Object.assign(win, { pos: null, hpos: null, min: false, ghost: false });
+      Object.assign(win, { pos: null, hpos: null, min: false, ghost: false, dw: null });
       for (const s of secs()) open[s.id] = !!s.open;
       page = undefined; query = q.value = '';
       save(); layout(); render();
@@ -569,7 +589,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
             h('div', { class: 'acts' }, h('button', { type: 'button', class: 'mini', onclick: () => done(false) }, 'Cancel'), yes)));
         sh.append(m); yes.focus();
       }),
-      resetPosition: () => { win.pos = win.hpos = null; save(); layout(); },
+      resetPosition: () => { win.pos = win.hpos = win.dw = null; save(); layout(); },
       destroy: () => {
         destroyed = true; keep.disconnect(); ro?.disconnect(); clearInterval(urlTimer);
         root.removeEventListener('keydown', onKey, true); root.removeEventListener('resize', onResize);

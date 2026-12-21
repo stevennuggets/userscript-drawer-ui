@@ -2,7 +2,7 @@
 
 A settings panel for userscripts. One file, no dependencies, one global: `DrawerUI`.
 
-- **Two shapes:** a 340 px drawer that slides in from the right over a dimmed page (default), or a floating window (`mode: 'float'`). You drag the window by its header and resize it from the corner. It can minimize to its title bar or fade while you aren't hovering over it, and it remembers where you left it. The open/close pill can also be dragged.
+- **Two shapes:** a drawer that slides in from the right over a dimmed page (default; drag its left edge to make it wider or narrower), or a floating window (`mode: 'float'`). You drag the window by its header and resize it from the corner. It can minimize to its title bar or fade while you aren't hovering over it, and it remembers where you left it. The open/close pill can also be dragged.
 - **Controls:** pill switches, sliders (optionally with a number box), dropdowns, multi-select chips, color pickers and palette editors, key-combination recorders, and buttons that show a spinner, ✓ or ✕.
 - **Layout:** controls stacked or side by side (`row`), an icon tab bar (top or side), one long scrolling list or one page per tab, and a search box that filters controls by name.
 - **Extras:** a Logs tab (timestamps, levels, filter, clear, copy), stacking toast notifications, Dark / Light / Midnight / Follow-system themes, export / import / reset of settings, and userscript-manager menu commands.
@@ -75,7 +75,7 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `theme` | `'dark'` (default), `'light'`, `'midnight'` or `'system'`. With `settings: true` this is only the first-run choice. |
 | `onUrlChange(url, ui)` | Called when the URL changes without a page load (single-page apps). Checked twice a second. |
 | `menu: false` | Don't add "Toggle …" and "Reset … position" to the userscript manager's menu (only added when the script grants `GM_registerMenuCommand`). |
-| `width`, `accent` | Drawer width (`380` or `'24rem'`) and highlight color (default `#1a9fff`). |
+| `width`, `accent` | Starting drawer width (`380` or `'24rem'`; 340 px by default) and highlight color (default `#1a9fff`). The user can resize the drawer by dragging its left edge, or by focusing the edge and pressing ← →. Double-clicking the edge restores the starting width. The chosen width is remembered. |
 | `handle: false` | Hide the closed-state pill (then open it with the hotkey or `ui.open()`). |
 
 Item types (every one takes optional `info`, shown as an ⓘ tooltip):
@@ -107,7 +107,7 @@ Any item, including a `row`, can be greyed out with `disabled: true`, or `disabl
 - `clearLog()`
 - `toast(text, level, ms)`: corner notification, 4 s by default; `ms: 0` keeps it until clicked. Hovering pauses it.
 - `confirm(question)`: resolves to `true`/`false` from an in-panel dialog
-- `resetPosition()`: put the window and the pill back in their corners
+- `resetPosition()`: put the window and the pill back in their corners, and the drawer back to its starting width
 - `destroy()`
 
 Also `ui.state` and `ui.host` (the element holding the shadow root).

@@ -42,7 +42,7 @@
           { type: 'select', key: 'mode', label: 'Panel', options: [['float', 'Floating window'], ['drawer', 'Slide-in drawer']] },
           { type: 'select', key: 'tabs', label: 'Tab bar', options: [['side', 'Side'], ['top', 'Top']] },
           { type: 'toggle', key: 'pages', label: 'One page per tab', info: 'Off: all sections in one scrolling list, and tabs scroll to them' },
-          { type: 'text', text: 'Floating window: drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered. The pill can be dragged too.' },
+          { type: 'text', text: 'Floating window: drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered. The pill can be dragged too. Slide-in drawer: drag its left edge to resize it, double-click the edge to reset.' },
         ] },
         { id: 'controls', icon: '🎛️', title: 'Controls', items: [
           { type: 'row', items: [ // side by side
