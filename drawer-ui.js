@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.3.3';
+  const VERSION = '2.3.4';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten.
@@ -101,7 +101,7 @@ summary::-webkit-details-marker{display:none}
 summary::after{content:'';margin-left:auto;width:6px;height:6px;border:solid var(--mut);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
 details[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
 summary:hover{background:var(--hi);color:var(--fg)}
-.row,.pad,.log,.hrow{border-top:1px solid var(--bd)}
+.row,.pad,.hrow{border-top:1px solid var(--bd)}
 .hrow{display:flex;flex-wrap:wrap}
 .hrow>*{flex:1 1 110px;min-width:0;border-top:0}
 .hrow>*+*{border-left:1px solid var(--bd)}
@@ -160,7 +160,7 @@ option{background:var(--opt);color:var(--fg)}
 .info{--c:#1a9fff}.warn{--c:#f5b942}.error,.err{--c:#ff5c5c}.success,.ok{--c:#59bf40}
 .logbar{display:flex;gap:6px}
 .logbar .q{flex:1;padding:5px 10px}
-.log{max-height:50vh;min-height:60px;overflow:auto;padding:6px 14px 10px;font:12px/1.55 ui-monospace,Consolas,monospace;user-select:text;scrollbar-width:thin}
+.log{--mut:#8b929a;margin:8px 14px 14px;max-height:50vh;min-height:60px;overflow:auto;padding:8px 10px;border:1px solid var(--bd);border-radius:var(--r);background:#0f2138;color:#dcdedf;font:12px/1.55 ui-monospace,Consolas,monospace;user-select:text;scrollbar-width:thin;scrollbar-color:#3a4656 transparent} /* dark blue in every theme */
 .log div{white-space:pre-wrap;word-break:break-word}
 .log time{color:var(--mut)}
 .ver{padding:0 14px;font-size:11px;color:var(--mut);user-select:text}
@@ -179,7 +179,7 @@ option{background:var(--opt);color:var(--fg)}
 @keyframes tin{from{opacity:0;transform:translateY(6px)}}
 :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 :host([data-onpad]) :focus{outline:2px solid var(--ring);outline-offset:2px}
-:host([data-onpad]) summary:focus,:host([data-onpad]) .log:focus,.log:focus-visible{outline-offset:-2px}
+:host([data-onpad]) summary:focus{outline-offset:-2px}
 .cols .row,.cols .pad{scroll-margin-top:40px}
 summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
 .handle{position:fixed;top:calc(12px + var(--n,0) * 42px);right:12px;z-index:2147483647;padding:7px 12px;border-radius:var(--r);border:1px solid var(--bd);background:var(--card);color:var(--fg);font:700 11px var(--font);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;touch-action:none;transition:opacity .2s,transform .2s,background .12s,border-color .12s}
