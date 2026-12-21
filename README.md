@@ -11,7 +11,7 @@ It renders inside a shadow root, so the page's CSS can't restyle it and its CSS 
 
 Settings are saved with `GM_getValue` / `GM_setValue` when the script `@grant`s them, else in the page's `localStorage`.
 
-**Try it on any site:** with Tampermonkey or Violentmonkey installed, open [test.user.js](https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js) and click Install. On any page, click the "drawer-ui playground" pill (top right) or press `\`. The playground changes nothing on the page. Its Layout tab switches between the floating window and the drawer, which edge the drawer comes from, where the tab bar sits and how big its tabs are, and pages and scrolling, and the other tabs try every control, toast, log level and button state. Disable it when you're done.
+**Try it on any site:** with Tampermonkey or Violentmonkey installed, open [test.user.js](https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js) and click Install. On any page, click the "drawer-ui playground" pill (top right) or press `\`. The playground changes nothing on the page. Its Layout tab switches between the floating window and the drawer, which edge the drawer comes from, where the tab bar sits and how big its tabs are, pane sizes, whether the side-by-side panes line up under their tabs, whether tabs show names, and pages and scrolling, and the other tabs try every control, toast, log level and button state. Disable it when you're done.
 
 Or, without installing anything: open `demo.html` in a browser and press `` ` ``. `example.user.js` uses every feature, and its `// === ADD NEW FEATURES HERE ===` comment shows where to add your own tabs and controls.
 
@@ -21,7 +21,7 @@ Or, without installing anything: open `demo.html` in a browser and press `` ` ``
 // ==UserScript==
 // @name     My script
 // @match    https://example.com/*
-// @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.11.0/drawer-ui.js
+// @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.12.0/drawer-ui.js
 // @grant    none   (or GM_getValue, GM_setValue, GM_registerMenuCommand: see below)
 // ==/UserScript==
 const state = { speed: 1, mode: 'auto', enabled: true }; // your defaults
@@ -68,8 +68,13 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `status` | Gray line under the title; change it with `ui.setStatus()`. |
 | `tabs` | Where the tab bar sits: `'top'` (default), `'bottom'`, `'left'` or `'right'`. Left and right show a column of icons. `'side'` still works and means `'left'`. Tabs that don't fit scroll (the mouse wheel scrolls a top or bottom bar sideways). |
 | `tabSize` | `'fill'`: tabs share the bar's width, or its height on the left or right (default for top and bottom). `'fixed'`: every tab is the same small size (default for left and right). |
+| `tabPx` | Size of a fixed tab in px, 24–600: its width in a top or bottom bar (default 48), its height in a left or right bar (default 38). |
+| `tabText: true` | Show each section's name next to its icon in tabs wide enough for it (about 96 px or wider); narrower tabs keep just the icon. |
+| `panePx` | Width of every side-by-side pane in px (120–1200), while `tabSize` is `'fixed'` and `panesFollowTabs` is off. |
+| `paneMin` | Side-by-side panes are never narrower than this, in px (120–1200, default 280). Following panes (and their tabs) respect it too. |
+| `panesFollowTabs: true` | With side-by-side panes (see `columns`) and the tab bar on top or bottom: every pane is as wide as its tab and sits right under it, like column headers, and the tab bar and panes scroll left and right together. With `tabSize: 'fixed'` the panes are `tabPx` wide; with `'fill'`, tabs and panes share the width evenly (280 px or wider each). |
 | `edge` | Which screen edge the slide-in drawer comes from: `'right'` (default), `'left'`, `'top'` or `'bottom'`. Top and bottom drawers span the screen width, start at 75% of the screen height and are resized in height, and show every section side by side (see `columns`). Ignored with `mode: 'float'`. |
-| `columns` | Show every section at once as side-by-side panes, each with its own header and scrolling, that scroll left and right when they don't fit (280 px or wider each). A tab button brings its pane into view, and every pane on screen has its tab lit. Default: on in a top or bottom drawer and in fullscreen, off otherwise. `true` or `false` forces it. While it's on, `pages` has no effect. |
+| `columns` | Show every section at once as side-by-side panes, each with its own header and scrolling, that scroll left and right when they don't fit (280 px or wider each). A tab button brings its pane into view, and every pane on screen has its tab lit. To scroll the panes sideways: the mouse wheel over a gap or over a pane with nothing to scroll up or down (a longer pane scrolls down first), Shift+wheel, a trackpad, or the scrollbar. Default: on in a top or bottom drawer and in fullscreen, off otherwise. `true` or `false` forces it. While it's on, `pages` has no effect. |
 | `pages: true` | Show one section at a time: a tab switches to its section (remembered with `storageKey`) instead of scrolling to it. |
 | `mode: 'float'` | Floating window instead of the drawer: drag the header, resize from the bottom-right corner, – minimize, ◐ fade when not hovered. Position, size and both toggles are remembered. |
 | `search: true` | Search box that filters controls by label. A section whose title matches shows all its controls. |
@@ -134,7 +139,7 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 // @version      1.0
 // @match        https://example.com/*
 // @noframes
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.11.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.12.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -217,7 +222,7 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 - A script people install from a link needs `@downloadURL` and `@updateURL` set to that link (the playground and example have them). Without them, a copy installed by pasting or from a file never updates: Violentmonkey says "no update found". Bump `@version` with every change, or no update is offered.
 - Every script needs its own `storageKey` and its own `hotkey`. Two scripts on one site with the same hotkey open together. The playground uses `\` and the example uses `` ` ``.
 - With `settings: true`, the keys `uiTheme`, `uiAccent`, `uiScale`, `uiHotkey` and `uiOpacity` belong to the panel. Don't use them for your own settings. Each key holds one value, so use each key once in the whole panel.
-- `mode`, `tabs`, `tabSize`, `edge`, `columns`, `pages`, `search`, `logs`, `settings`, `storageKey` and `hotkey` are read once, in `create()`. To change them while the script runs, `destroy()` the panel and create a new one, like the template's Layout tab.
+- `mode`, `tabs`, `tabSize`, `tabPx`, `tabText`, `panePx`, `paneMin`, `panesFollowTabs`, `edge`, `columns`, `pages`, `search`, `logs`, `settings`, `storageKey` and `hotkey` are read once, in `create()`. To change them while the script runs, `destroy()` the panel and create a new one, like the template's Layout tab.
 - Labels, options and text are set as text, never parsed as HTML. There is no HTML option, so don't build markup strings.
 - Keep settings in one flat `state` object of booleans, numbers, strings and arrays (`multi`, `palette`). Do the work in `onChange`, plus once at startup for the restored values.
 - Saved and imported values are checked against each control (slider range, dropdown options, hex colors), so don't validate them again. Do validate anything your script reads from the page.
