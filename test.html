@@ -455,6 +455,18 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   await press(13); const first = at()?.textContent; await press(13); await press(13); const down = lg.scrollTop, on = at() === lg; await press(12);
   ok('gamepad: lands on Copy, then up / down scrolls a long log', first === 'Copy' && on && down > 0 && lg.scrollTop < down);
   lg.scrollTop = 0; await press(12); ok('gamepad: up at the top of the log goes back to the buttons', at()?.tagName === 'BUTTON'); g.destroy();
+  const cs = { c: '#1a9fff', p: ['#ff0000', '#00ff00'] }, k = DrawerUI.create({ title: 'PadCol', open: true, state: cs, items: [{ type: 'color', key: 'c', label: 'C' }, { type: 'palette', key: 'p', label: 'P' }] });
+  const kx = k.host.shadowRoot, foc = () => kx.activeElement, name = () => foc()?.getAttribute('aria-label') || foc()?.textContent;
+  await press(13); const onC = name(); await press(0); const onHue = name(); await press(0); await press(1);
+  ok('gamepad: A on a color opens the editor on Hue, B cancels and goes back', onC === 'C' && onHue === 'Hue' && !kx.querySelector('.modal') && cs.c === '#1a9fff' && name() === 'C' && k.isOpen());
+  await press(0); await press(13); await press(13); await press(14); await press(13); const onOk = name(); await press(0); await tick(60);
+  ok('gamepad: a changed color is applied with OK', onOk === 'OK' && /^#[0-9a-f]{6}$/.test(cs.c) && cs.c !== '#1a9fff' && kx.querySelector('.hex').value === cs.c);
+  await press(13); await press(14); await press(14); // lands on +, then back over both colors
+  const onP = name(); await press(15); const onP2 = name(); await press(0); await press(15); await press(0);
+  ok('gamepad: palette colors are selected, not their delete buttons', onP === 'P: color 1' && onP2 === 'P: color 2');
+  for (let i = 0; i < 3; i++) await press(13);
+  await press(14); const onR = name(); await press(0); await tick(60);
+  ok('gamepad: Remove in the editor removes the palette color', onR === 'Remove' && cs.p.join() === '#ff0000'); k.destroy();
   let boom = true; const w = DrawerUI.create({ title: 'PadErr', open: true, items: [], onToggle: (is) => { if (!is && boom) { boom = false; throw new Error('test: onToggle fails once'); } } });
   await press(1); w.open(); await press(1); ok('gamepad: an error in onToggle does not stop it', !boom && !w.isOpen()); w.destroy();
   delete navigator.getGamepads; window.requestAnimationFrame = raf; window.cancelAnimationFrame = caf;

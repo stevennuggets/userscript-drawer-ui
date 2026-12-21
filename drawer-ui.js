@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.3.4';
+  const VERSION = '2.4.0';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten.
@@ -174,6 +174,12 @@ option{background:var(--opt);color:var(--fg)}
 .box{width:min(320px,90vw);padding:18px;border-radius:calc(var(--r) * 2);border:1px solid var(--bd);background:var(--card);color:var(--fg);font:14px/1.4 var(--font)}
 .box p{margin:0 0 16px}
 .acts{display:flex;justify-content:flex-end;gap:8px}
+.pick{display:grid;gap:10px;margin-bottom:16px}
+.pick+.acts{flex-direction:row-reverse;justify-content:flex-start}
+.shade{height:40px;border:1px solid var(--bd);border-radius:var(--r)}
+.hue::-webkit-slider-runnable-track{background:linear-gradient(to right,red,#ff0,lime,aqua,blue,#f0f,red)!important}
+.hue::-moz-range-track{background:linear-gradient(to right,red,#ff0,lime,aqua,blue,#f0f,red)!important}
+.hue::-moz-range-progress{background:none!important}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes bar{to{transform:scaleX(0)}}
 @keyframes tin{from{opacity:0;transform:translateY(6px)}}
@@ -227,6 +233,16 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
   const front = (host) => { for (const x of panels()) x.style.zIndex = x === host ? '2147483647' : '2147483646'; };
   // '#abc', 'abc' or '#aabbcc' -> '#aabbcc'; anything else -> null
   const hexOf = (x) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(x ?? '').trim()); return m ? '#' + (m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]).toLowerCase() : null; };
+  // '#rrggbb' <-> [hue 0-360, saturation 0-100, lightness 0-100]
+  const hslOf = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), d = mx - Math.min(r, g, b), l = mx - d / 2;
+    const hue = !d ? 0 : mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [hue * 60, d ? (d / (1 - Math.abs(2 * l - 1))) * 100 : 0, l * 100].map(Math.round);
+  };
+  const hexOfHsl = (hue, s, l) => '#' + [0, 8, 4].map((n) => {
+    const k = (n + hue / 30) % 12, a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+    return Math.round((l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255).toString(16).padStart(2, '0');
+  }).join('');
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
   const zoomOK = !!root.CSS?.supports?.('zoom', '2'); // CSS zoom: every current browser; Firefox only from 126
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -759,7 +775,28 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     // The page (often a game) must not see clicks, keys or scrolls aimed at the drawer.
     for (const ev of KEYS) host.addEventListener(ev, (e) => e.stopPropagation());
     const modal = () => sh.querySelector('.modal');
-    const cancelModal = () => { const m = modal(); m?.querySelector('.mini').click(); return !!m; }; // its Cancel button
+    const cancelModal = () => { const m = modal(); m?.querySelector('.no').click(); return !!m; }; // its Cancel button
+    // buttons: [text, value, class]. Resolves to the pressed button's value; the class 'no' marks Cancel.
+    const dialog = (label, content, buttons) => new Promise((resolve) => {
+      const done = (v) => { m.remove(); resolve(v); };
+      const m = h('div', { class: 'modal', onclick: (e) => e.target === m && done(false) },
+        h('div', { class: 'box', role: 'alertdialog', 'aria-label': label }, content,
+          h('div', { class: 'acts' }, buttons.map(([text, v, cls]) => h('button', { type: 'button', class: 'mini ' + cls, onclick: () => done(v) }, text)))));
+      sh.append(m); (m.querySelector('input') || [...m.querySelectorAll('.mini')].at(-1)).focus();
+    });
+    // The browser's color picker can't be used with a gamepad: A on a swatch opens this instead
+    async function padColor(sw) {
+      let hex = sw.value;
+      const x = sw.closest('.swc')?.querySelector('.x'), shade = h('div', { class: 'shade' }), text = h('span', { class: 'val' }), hsl = hslOf(hex);
+      const show = () => { shade.style.background = hex; text.textContent = hex; };
+      const sliders = [['Hue', 360, 5, 'hue'], ['Saturation', 100, 2, ''], ['Lightness', 100, 2, '']].map(([name, max, step, cls], i) => h('input', { type: 'range', class: cls, min: 0, max, value: hsl[i], 'data-step': step, 'aria-label': name,
+        oninput: (e) => { paint(e.target); hex = hexOfHsl(...sliders.map((r) => +r.value)); show(); } }));
+      sliders.forEach(paint); show();
+      const v = await dialog('Pick a color', h('div', { class: 'pick' }, h('div', { class: 'line' }, 'Color', text), shade, sliders.map((r) => h('label', {}, r.getAttribute('aria-label'), r))),
+        [['OK', 'ok', ''], x && ['Remove', 'remove', 'danger'], ['Cancel', false, 'no']].filter(Boolean)); // OK first: down from the sliders lands on it
+      if (v === 'remove') x.click();
+      else if (v && hex !== sw.value) { sw.value = hex; sw.dispatchEvent(new Event('input')); }
+    }
     const onKey = (e) => {
       if (!e.code) return;
       setPad(false);
@@ -809,8 +846,8 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     };
     const PAD = { 0: () => isOpen && padAimed() && padPress(), 1: padBack, 4: () => padTab(-1), 5: () => padTab(1),
       8: () => { if (isOpen) api.close(); else if (document.querySelector('[data-drawer-ui][data-pad]') === host) { api.open(); padFocus(padFirst()); } } };
-    // What the pad can stand on. Not text boxes (nothing to type with) or color swatches (browsers only open the picker for a real click).
-    const navs = () => [...(modal() || drawer).querySelectorAll('button,summary,select,input,.log')].filter((e) => !e.disabled && !/^(text|number|search|color|file)$/.test(e.type) && !e.closest('[inert]') && e.getClientRects().length && (e.checkVisibility?.() ?? true));
+    // What the pad can stand on. Not text boxes (nothing to type with) or a palette's small × (Remove is in the color editor).
+    const navs = () => [...(modal() || drawer).querySelectorAll('button,summary,select,input,.log')].filter((e) => !e.disabled && !/^(text|number|search|file)$/.test(e.type) && !e.matches('.x') && !e.closest('[inert]') && e.getClientRects().length && (e.checkVisibility?.() ?? true));
     const padFirst = () => { const n = navs(); return n.find((e) => body.contains(e)) || n[0]; };
     const regions = [head, tabs, body], regionOf = (e) => regions.findIndex((r) => r.contains(e));
     function padFocus(e, scroll = true) {
@@ -832,7 +869,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     function padMove(d) { // 'up' | 'down' | 'left' | 'right'
       const cur = sh.activeElement, n = navs(), v = d === 'up' || d === 'down', fwd = d === 'down' || d === 'right';
       if (!n.includes(cur)) return padFocus(padFirst());
-      if (!v && cur.type === 'range') { if (fwd) cur.stepUp(); else cur.stepDown(); slid = cur; cur.dispatchEvent(new Event('input')); return; }
+      if (!v && cur.type === 'range') { cur[fwd ? 'stepUp' : 'stepDown'](+cur.dataset.step || 1); slid = cur; cur.dispatchEvent(new Event('input')); return; }
       if (!v && cur.tagName === 'SELECT') return padPick(cur, fwd ? 1 : -1);
       if (v && cur === logList && (fwd ? cur.scrollHeight - cur.clientHeight - cur.scrollTop > 1 : cur.scrollTop > 0)) { cur.scrollTop += cur.clientHeight * (fwd ? 0.4 : -0.4); return; } // at its end, move on
       const box = (e) => { const r = e.getBoundingClientRect(); return v ? [r.top, r.bottom, r.left, r.right] : [r.left, r.right, r.top, r.bottom]; };
@@ -854,7 +891,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       const cur = sh.activeElement;
       if (!navs().includes(cur)) return padFocus(padFirst());
       padFocus(cur, false); // reached with the mouse or keyboard: remember it too
-      if (cur.tagName === 'SELECT') padPick(cur, 1); else if (cur.type !== 'range') cur.click();
+      if (cur.tagName === 'SELECT') padPick(cur, 1); else if (cur.type === 'color') padColor(cur); else if (cur.type !== 'range') cur.click();
     }
     const padDir = (g) => { // D-pad, else the left stick
       const p = ['up', 'down', 'left', 'right'].find((_, i) => g.buttons[12 + i]?.pressed);
@@ -934,14 +971,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         while (toasts.children.length > 5) toasts.firstChild.remove();
         return t;
       },
-      confirm: (msg) => new Promise((resolve) => { // an in-page yes/no dialog that doesn't block the page like window.confirm
-        const done = (v) => { m.remove(); resolve(v); };
-        const yes = h('button', { type: 'button', class: 'mini danger', onclick: () => done(true) }, 'OK');
-        const m = h('div', { class: 'modal', onclick: (e) => e.target === m && done(false) },
-          h('div', { class: 'box', role: 'alertdialog', 'aria-label': msg }, h('p', {}, msg),
-            h('div', { class: 'acts' }, h('button', { type: 'button', class: 'mini', onclick: () => done(false) }, 'Cancel'), yes)));
-        sh.append(m); yes.focus();
-      }),
+      confirm: (msg) => dialog(msg, h('p', {}, msg), [['Cancel', false, 'no'], ['OK', true, 'danger']]), // an in-page yes/no that doesn't block the page like window.confirm
       importSettings,
       resetPosition: () => { win.pos = win.hpos = null; win.size = {}; win.full = false; save(); layout(); render(); },
       destroy: () => {
