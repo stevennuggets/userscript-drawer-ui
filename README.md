@@ -107,11 +107,12 @@ Item types (every one takes optional `info`, shown as an ⓘ tooltip):
 
 Any control may also have its own `onChange(value, state, ui)`.
 
-Any item, including a `row`, can be greyed out with `disabled: true`, or `disabled: (state) => boolean` to follow other settings. For example, `disabled: (s) => !s.autoRun` greys a slider out while the `autoRun` switch is off and brings it back as soon as the switch is turned on. A greyed-out item can't be clicked, focused or typed into, and a greyed-out `hotkey` doesn't fire. If you change `state` in code, call `ui.render()` to update it.
+Any item, including a `row`, can be greyed out with `disabled: true`, or `disabled: (state, ui) => boolean` to follow other settings or the panel (`ui.columns()`). For example, `disabled: (s) => !s.autoRun` greys a slider out while the `autoRun` switch is off and brings it back as soon as the switch is turned on. A greyed-out item can't be clicked, focused or typed into, and a greyed-out `hotkey` doesn't fire. If you change `state` in code, call `ui.render()` to update it.
 
 `ui` methods:
 
 - `open()`, `close()`, `toggle()`, `isOpen()`
+- `columns()`: true while every section shows side by side as its own pane (a top or bottom drawer, or fullscreen). Fullscreen redraws the panel, so `disabled: (s, ui) => !ui.columns()` greys a pane-only setting out everywhere else.
 - `render()`: save and redraw after you change `state` or the item lists in code
 - `setStatus(text)`
 - `log(text, level)`: `level` is `'info'` (default), `'warn'`, `'error'` or `'success'`. Keeps the last 500 lines, in memory only.
@@ -206,8 +207,8 @@ It should: <what you want it to do>
           { type: 'slider', key: 'tabPx', label: 'Fixed tab width, top/bottom bar (px)', min: 32, max: 480, step: 8, input: true, live: false, presets: [48, 160, 320], disabled: (s) => s.tabSize !== 'fixed' || s.tabs === 'left' || s.tabs === 'right' },
           { type: 'slider', key: 'sideTabPx', label: 'Fixed tab height, left/right bar (px)', min: 24, max: 240, step: 2, input: true, live: false, presets: [38, 60, 100], disabled: (s) => s.tabSize !== 'fixed' || (s.tabs !== 'left' && s.tabs !== 'right') },
           { type: 'toggle', key: 'follow', label: 'Panes follow the tab size', disabled: (s) => s.tabs === 'left' || s.tabs === 'right', info: 'Side-by-side panes: each pane is as wide as its tab and sits right under it. Needs the tab bar on top or bottom.' },
-          { type: 'slider', key: 'panePx', label: 'Pane size (px)', min: 120, max: 1200, step: 20, input: true, live: false, presets: [320, 480, 640], disabled: (s) => s.tabSize !== 'fixed' || (s.follow && s.tabs !== 'left' && s.tabs !== 'right') },
-          { type: 'slider', key: 'paneMin', label: 'Minimum pane size (px)', min: 120, max: 1200, step: 20, input: true, live: false, presets: [200, 280, 400] },
+          { type: 'slider', key: 'panePx', label: 'Pane size (px)', min: 120, max: 1200, step: 20, input: true, live: false, presets: [320, 480, 640], disabled: (s, ui) => !ui.columns() || s.tabSize !== 'fixed' || (s.follow && s.tabs !== 'left' && s.tabs !== 'right') },
+          { type: 'slider', key: 'paneMin', label: 'Minimum pane size (px)', min: 120, max: 1200, step: 20, input: true, live: false, presets: [200, 280, 400], disabled: (s, ui) => !ui.columns() },
           { type: 'toggle', key: 'tabText', label: 'Show tab names when they fit' },
           { type: 'toggle', key: 'pages', label: 'One page per tab', disabled: (s) => s.mode === 'drawer' && (s.edge === 'top' || s.edge === 'bottom') },
         ] },
@@ -239,7 +240,7 @@ It should: <what you want it to do>
 { type: 'button',  label: 'Clear data', confirm: 'Really clear?', onClick: () => clear() }
 { type: 'text',    text: (s) => `Status: ${s.on ? 'on' : 'off'}` }
 { type: 'row',     items: [ /* controls side by side */ ] }
-// any item: info: 'tooltip', disabled: (s) => !s.on (greyed out while true), onChange: (value, state, ui) => {}
+// any item: info: 'tooltip', disabled: (s, ui) => !s.on (greyed out while true), onChange: (value, state, ui) => {}
 ```
 
 ### Rules

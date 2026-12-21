@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.15.0';
+  const VERSION = '1.16.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -416,7 +416,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     // --- controls ---
     const set = (it, v) => { state[it.key] = v; save(); layout(); regate(); it.onChange?.(v, state, api); o.onChange?.(it.key, v, state, api); };
     // Greyed out: an item with disabled: true or (state) => boolean is dimmed and can't be used (inert) while it's true.
-    const isOff = (it) => (typeof it.disabled === 'function' ? !!it.disabled(state) : !!it.disabled);
+    const isOff = (it) => (typeof it.disabled === 'function' ? !!it.disabled(state, api) : !!it.disabled);
     let gates = []; // [element, item] for every rendered item that has `disabled`
     const regate = () => { for (const [el, it] of gates) { const off = isOff(it); el.classList.toggle('off', off); el.inert = off; } };
     const paint = (r) => r.style.setProperty('--p', `${((r.value - r.min) / (r.max - r.min || 1)) * 100}%`);
@@ -724,6 +724,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       close: () => show(false),
       toggle: () => show(!isOpen),
       isOpen: () => isOpen,
+      columns: () => cols(), // true while every section shows side by side (top/bottom drawer, fullscreen)
       render: () => { save(); render(); }, // after changing state or item lists yourself
       setStatus: (t) => { status = t == null ? '' : String(t); statusEl.textContent = status; },
       log: (msg, level = 'info') => {
