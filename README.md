@@ -83,12 +83,13 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `mode: 'float'` | Floating window instead of the drawer: drag the header, resize from the bottom-right corner, – minimize, ◐ fade when not hovered. Position, size and both toggles are remembered. |
 | `search: true` | Search box that filters controls by label. A section whose title matches shows all its controls. |
 | `logs: true` | Adds a Logs tab. Write to it with `ui.log()`. It shows the script's name and version (from the userscript manager's `GM_info`, which needs no `@grant`) and the library version, and Copy puts that line first, so pasted logs in a bug report say which versions they came from. |
-| `settings: true` | Adds a Settings tab with the theme, a recorder to rebind the panel hotkey, the fade opacity (float mode), and Export (.json download), Copy to clipboard, Import (.json) and Reset to defaults (asks first). It also has an accent-color picker and a Size (DPI scale) slider, 50–200%, that makes the whole panel bigger or smaller. It has 100% / 125% / 150% preset buttons and applies a dragged value when you let go, so the panel doesn't jump while you drag. It stores `uiTheme`, `uiAccent`, `uiScale`, `uiHotkey` and `uiOpacity` in `state`. |
+| `settings: true` | Adds a Settings tab with the theme, a recorder to rebind the panel hotkey, the fade opacity (float mode), and Export (.json download), Copy to clipboard, Import (.json) and Reset to defaults (asks first). It also has an accent-color picker, a Corner radius slider (0–12 px, presets 0 / 2 / 6) and a Size (DPI scale) slider, 50–200%, that makes the whole panel bigger or smaller. It has 100% / 125% / 150% preset buttons and applies a dragged value when you let go, so the panel doesn't jump while you drag. It stores `uiTheme`, `uiAccent`, `uiRadius`, `uiScale`, `uiHotkey` and `uiOpacity` in `state`. |
 | `theme` | `'dark'` (default), `'light'`, `'midnight'` or `'system'`. With `settings: true` this is only the first-run choice. |
 | `onUrlChange(url, ui)` | Called when the URL changes without a page load (single-page apps). Checked twice a second. |
 | `menu: false` | Don't add "Toggle …" and "Reset … position" to the userscript manager's menu (only added when the script grants `GM_registerMenuCommand`). |
 | `scale` | Panel size in percent, 50–200 (default 100). It scales the drawer or window, the pill, notifications and dialogs together, like display scaling. With `settings: true` it's only the first-run value, and the user changes it with the Size slider. Needs CSS `zoom`, which every current browser has; Firefox only from version 126. |
 | `width`, `accent` | Starting drawer width (`380` or `'24rem'`; 340 px by default) and highlight color (default `#1a9fff`). The user can resize the drawer by dragging its inner edge, or by focusing that edge and pressing the arrow keys. Double-clicking the edge restores the starting size. Each edge (right, left, top, bottom) remembers its own size. |
+| `radius` | Corner radius in px, 0–12 (default 2). Controls get this much, cards 1.5×, the floating window and dialogs 2×; 0 is fully square. With `settings: true` it's only the first-run value, and the user changes it with the Corner radius slider. |
 | `handle: false` | Hide the closed-state pill (then open it with the hotkey or `ui.open()`). |
 
 Item types (every one takes optional `info`, shown as an ⓘ tooltip):
@@ -195,7 +196,7 @@ It should: <what you want it to do>
 })();
 ```
 
-`layout: true`, `logs: true` and `settings: true` add the Layout, Logs and Settings tabs after your own. Layout holds the panel's shape (floating window or drawer, the drawer's edge, tab bar side, tab and pane sizes, tab names, pages) and builds the panel again on each change; `ui` keeps working. Settings holds the theme, size (DPI scale), accent color, panel hotkey, fade opacity, and export / import / reset.
+`layout: true`, `logs: true` and `settings: true` add the Layout, Logs and Settings tabs after your own. Layout holds the panel's shape (floating window or drawer, the drawer's edge, tab bar side, tab and pane sizes, tab names, pages) and builds the panel again on each change; `ui` keeps working. Settings holds the theme, size (DPI scale), accent color, corner radius, panel hotkey, fade opacity, and export / import / reset.
 
 ### Every control in one line
 
@@ -220,7 +221,7 @@ It should: <what you want it to do>
 - A script people install from a link needs `@downloadURL` and `@updateURL` set to that link (the playground and example have them). Without them, a copy installed by pasting or from a file never updates: Violentmonkey says "no update found". Bump `@version` with every change, or no update is offered.
 - Every script gets `layout: true` along with `settings: true`, so users can pick the panel's shape themselves. Leave it out only if the user asks for a fixed layout. Don't build your own Layout tab.
 - Every script needs its own `storageKey` and its own `hotkey`. Two scripts on one site with the same hotkey open together. The playground uses `\` and the example uses `` ` ``.
-- Keys starting with `ui` belong to the panel: `uiTheme`, `uiAccent`, `uiScale`, `uiHotkey` and `uiOpacity` with `settings: true`, and `uiMode`, `uiTabs`, `uiEdge`, `uiTabSize`, `uiTabPx`, `uiSideTabPx`, `uiFollow`, `uiPanePx`, `uiPaneMin`, `uiTabText` and `uiPages` with `layout: true`. Don't use them for your own settings. Each key holds one value, so use each key once in the whole panel.
+- Keys starting with `ui` belong to the panel: `uiTheme`, `uiAccent`, `uiRadius`, `uiScale`, `uiHotkey` and `uiOpacity` with `settings: true`, and `uiMode`, `uiTabs`, `uiEdge`, `uiTabSize`, `uiTabPx`, `uiSideTabPx`, `uiFollow`, `uiPanePx`, `uiPaneMin`, `uiTabText` and `uiPages` with `layout: true`. Don't use them for your own settings. Each key holds one value, so use each key once in the whole panel.
 - `mode`, `tabs`, `tabSize`, `tabPx`, `sideTabPx`, `tabText`, `panePx`, `paneMin`, `panesFollowTabs`, `edge`, `columns`, `pages`, `search`, `logs`, `settings`, `storageKey` and `hotkey` are read once, in `create()`. `layout: true` lets the user change the layout ones. To change them from code, `destroy()` the panel and create a new one.
 - Labels, options and text are set as text, never parsed as HTML. There is no HTML option, so don't build markup strings.
 - Keep settings in one flat `state` object of booleans, numbers, strings and arrays (`multi`, `palette`). Do the work in `onChange`, plus once at startup for the restored values.

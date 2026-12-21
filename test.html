@@ -305,6 +305,8 @@ window.GM_info = { script: { name: 'My script', version: '2.7' } };
 delete window.GM_info;
 const many = (n) => Array.from({ length: n }, (_, i) => ({ id: 's' + i, title: 'Section ' + i, icon: String(i % 10), items: [{ type: 'toggle', key: 'k' + i, label: 'K' + i }] }));
 const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingClientRect());
+{ const u = DrawerUI.create({ title: 'Rad', radius: 6, open: true, sections: many(2) }), x = u.host.shadowRoot;
+  ok('radius rounds controls by it, cards 1.5x', getComputedStyle(x.querySelector('.tab')).borderTopLeftRadius === '6px' && getComputedStyle(x.querySelector('.card')).borderTopLeftRadius === '9px'); u.destroy(); }
 { // too many tabs: the bar scrolls sideways, and the picked tab is kept in view
   const u = DrawerUI.create({ title: 'Many', pages: true, open: true, sections: many(14) }), x = u.host.shadowRoot, t = x.querySelector('.tabs');
   ok('too many top tabs scroll left/right instead of squeezing', t.scrollWidth > t.clientWidth && rects(x, '.tab').every((r) => r.width >= 47.5));
