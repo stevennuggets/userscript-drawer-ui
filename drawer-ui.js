@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.7.0';
+  const VERSION = '1.8.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -193,7 +193,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       state.uiTheme ??= o.theme || 'dark'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35; state.uiAccent ??= o.accent || '#1a9fff'; state.uiScale ??= o.scale || 100;
       builtin.push({ id: '_settings', icon: '🛠️', title: 'Settings', items: [
         { type: 'select', key: 'uiTheme', label: 'Theme', options: [['dark', 'Dark'], ['light', 'Light'], ['midnight', 'Midnight (OLED)'], ['system', 'Follow system']] },
-        { type: 'slider', key: 'uiScale', label: 'Size (DPI scale, %)', min: 50, max: 200, step: 5, input: true, disabled: !zoomOK,
+        { type: 'slider', key: 'uiScale', label: 'Size (DPI scale, %)', min: 50, max: 200, step: 5, input: true, live: false, presets: [100, 125, 150], format: (v) => `${v}%`, disabled: !zoomOK,
           info: zoomOK ? 'Makes the whole panel bigger or smaller, like a display scaling setting' : 'Needs a newer browser (CSS zoom)' },
         { type: 'color', key: 'uiAccent', label: 'Accent color' },
         { type: 'hotkey', key: 'uiHotkey', label: 'Open / close panel' },
@@ -379,11 +379,19 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         const min = it.min ?? 0, max = it.max ?? 100, step = it.step ?? 1;
         const r = h('input', { type: 'range', min, max, step, 'aria-label': it.label });
         const val = it.input ? h('input', { type: 'number', class: 'num', min, max, step, 'aria-label': it.label }) : h('b', { class: 'val' });
-        const show = () => { r.value = state[it.key]; paint(r); if (it.input) val.value = state[it.key]; else val.textContent = fmt(it, state[it.key]); };
-        r.addEventListener('input', () => { set(it, +r.value); show(); });
+        const label = (v) => { if (it.input) val.value = v; else val.textContent = fmt(it, v); };
+        // presets: one-click values under the slider; the one matching the current value is highlighted
+        const chips = it.presets && h('div', { class: 'chips' }, it.presets.map((p) => h('button', { type: 'button', class: 'chip', 'data-v': p, onclick: (e) => { set(it, clamp(p, min, max)); show(); blur(e); } }, fmt(it, p))));
+        const show = () => {
+          r.value = state[it.key]; paint(r); label(state[it.key]);
+          if (chips) for (const c of chips.children) c.setAttribute('aria-pressed', String(+c.dataset.v === state[it.key]));
+        };
+        // live: false applies the value when the slider is let go (for settings that move the panel itself, like the size)
+        r.addEventListener('input', () => { if (it.live === false) { paint(r); label(+r.value); } else { set(it, +r.value); show(); } });
+        if (it.live === false) r.addEventListener('change', () => { set(it, +r.value); show(); });
         if (it.input) val.addEventListener('change', () => { if (val.value !== '' && Number.isFinite(+val.value)) set(it, clamp(+val.value, min, max)); show(); });
         show();
-        return h(it.input ? 'div' : 'label', { class: 'row col', title: it.info }, h('span', { class: 'line' }, h('span', {}, it.label, tip(it)), val), r);
+        return h(it.input || chips ? 'div' : 'label', { class: 'row col', title: it.info }, h('span', { class: 'line' }, h('span', {}, it.label, tip(it)), val), r, chips);
       }
       if (it.type === 'select') {
         const opts = [...(it.placeholder != null ? [['', it.placeholder]] : []), ...(it.options || []).map((x) => (Array.isArray(x) ? x : [x, x]))];

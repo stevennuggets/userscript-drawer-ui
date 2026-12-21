@@ -71,7 +71,7 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `mode: 'float'` | Floating window instead of the drawer: drag the header, resize from the bottom-right corner, – minimize, ◐ fade when not hovered. Position, size and both toggles are remembered. |
 | `search: true` | Search box that filters controls by label. A section whose title matches shows all its controls. |
 | `logs: true` | Adds a Logs tab. Write to it with `ui.log()`. |
-| `settings: true` | Adds a Settings tab with the theme, a recorder to rebind the panel hotkey, the fade opacity (float mode), and Export (.json download), Copy to clipboard, Import (.json) and Reset to defaults (asks first). It also has an accent-color picker and a Size (DPI scale) slider, 50–200%, that makes the whole panel bigger or smaller. It stores `uiTheme`, `uiAccent`, `uiScale`, `uiHotkey` and `uiOpacity` in `state`. |
+| `settings: true` | Adds a Settings tab with the theme, a recorder to rebind the panel hotkey, the fade opacity (float mode), and Export (.json download), Copy to clipboard, Import (.json) and Reset to defaults (asks first). It also has an accent-color picker and a Size (DPI scale) slider, 50–200%, that makes the whole panel bigger or smaller. It has 100% / 125% / 150% preset buttons and applies a dragged value when you let go, so the panel doesn't jump while you drag. It stores `uiTheme`, `uiAccent`, `uiScale`, `uiHotkey` and `uiOpacity` in `state`. |
 | `theme` | `'dark'` (default), `'light'`, `'midnight'` or `'system'`. With `settings: true` this is only the first-run choice. |
 | `onUrlChange(url, ui)` | Called when the URL changes without a page load (single-page apps). Checked twice a second. |
 | `menu: false` | Don't add "Toggle …" and "Reset … position" to the userscript manager's menu (only added when the script grants `GM_registerMenuCommand`). |
@@ -84,7 +84,7 @@ Item types (every one takes optional `info`, shown as an ⓘ tooltip):
 | `type` | Fields | Value |
 |---|---|---|
 | `toggle` | `key`, `label` | boolean |
-| `slider` | `key`, `label`, `min`, `max`, `step`, `format(v)`, `input: true` (editable number box instead of the formatted value) | number |
+| `slider` | `key`, `label`, `min`, `max`, `step`, `format(v)`, `input: true` (editable number box instead of the formatted value), `presets: [..]` (one-click values shown under it, the current one highlighted), `live: false` (apply the value when the slider is let go, not while dragging) | number |
 | `select` | `key`, `label`, `options` (`['a', 'b']` or `[[value, text]]`), `placeholder` (adds a `''` choice) | keeps the type of the current value: numbers stay numbers |
 | `multi` | `key`, `label`, `options` (same forms as `select`) | array of the chosen values |
 | `hotkey` | `key`, `label`, `onPress(ui, state)` | key combination string. Click it, press keys; Backspace clears, Esc cancels. `onPress` runs when the combination is pressed anywhere on the page. |
@@ -194,7 +194,7 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 ```js
 { type: 'toggle',  key: 'on',    label: 'Switch' }
 { type: 'slider',  key: 'n',     label: 'Amount', min: 0, max: 100, step: 5, input: true }   // input: editable number box
-{ type: 'slider',  key: 'speed', label: 'Speed', min: 0.5, max: 3, step: 0.25, format: (v) => `${v}x` }
+{ type: 'slider',  key: 'speed', label: 'Speed', min: 0.5, max: 3, step: 0.25, format: (v) => `${v}x`, presets: [1, 1.5, 2] }
 { type: 'select',  key: 'mode',  label: 'Mode', options: [['a', 'Option A'], ['b', 'Option B']] }
 { type: 'multi',   key: 'picks', label: 'Pick any', options: ['x', 'y', 'z'] }               // value: array
 { type: 'color',   key: 'hl',    label: 'Highlight' }                                         // value: '#rrggbb'
