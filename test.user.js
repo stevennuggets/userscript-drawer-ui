@@ -1,7 +1,9 @@
 // ==UserScript==
 // @name         drawer-ui playground
 // @namespace    https://github.com/stevennuggets/userscript-drawer-ui
-// @version      1.10
+// @version      1.11
+// @downloadURL  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
+// @updateURL    https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
 // @description  Try every drawer-ui feature on any site. Click the "drawer-ui playground" pill (top right) or press \.
 // @match        *://*/*
 // @noframes
