@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         drawer-ui playground
 // @namespace    https://github.com/stevennuggets/userscript-drawer-ui
-// @version      1.32
+// @version      1.33
 // @downloadURL  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
 // @updateURL    https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
 // @description  Try every drawer-ui feature on any site. Click the "drawer-ui playground" pill (top right) or press \.
 // @match        *://*/*
 // @noframes
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v2.7.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v2.8.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -26,7 +26,7 @@
 
   const ui = DrawerUI.create({
     title: 'drawer-ui playground',
-    mode: 'float', tabs: 'left', pages: true, // first-run layout: the Layout tab changes it
+    pages: true, // the rest of the look is the library's default: the Layout and Settings tabs change it
     layout: true, search: true, logs: true, settings: true,
     hotkey: 'Backslash', // not ` like example.user.js, so on example.com the two don't both toggle
     storageKey: 'drawer-ui-playground',
@@ -35,7 +35,7 @@
     onUrlChange: (url) => ui.log(`URL changed: ${url}`),
     sections: [
       { id: 'controls', icon: '🎛️', title: 'Controls', items: [
-        { type: 'text', text: 'Floating window: drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered, ⛶ makes it fullscreen. The pill can be dragged too. Q / E (or gamepad LB / RB) switch tabs, gamepad View opens and closes, B closes; over a floating window, only while the mouse is on it. Slide-in drawer: drag its inner edge to resize it, double-click the edge to reset. The panel\'s shape is in Layout 🧩.' },
+        { type: 'text', text: 'Slide-in drawer: drag its inner edge to resize it, double-click the edge to reset. Floating window (pick it in Layout 🧩): drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered, ⛶ makes it fullscreen. The pill can be dragged too. Q / E (or gamepad LB / RB) switch tabs, gamepad View opens and closes, B closes; over a floating window, only while the mouse is on it.' },
         { type: 'row', items: [ // side by side
           { type: 'toggle', key: 'on', label: 'A switch' },
           { type: 'button', label: 'Next to it', onClick: () => ui.toast('Buttons fit in rows too') },
