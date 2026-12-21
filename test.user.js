@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         drawer-ui playground
 // @namespace    https://github.com/stevennuggets/userscript-drawer-ui
-// @version      1.15
+// @version      1.16
 // @downloadURL  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
 // @updateURL    https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
 // @description  Try every drawer-ui feature on any site. Click the "drawer-ui playground" pill (top right) or press \.
 // @match        *://*/*
 // @noframes
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.14.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.15.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -18,18 +18,18 @@
 // Changes nothing on the page. Uninstall or disable it when you're done.
 (() => {
   const state = {
-    mode: 'float', tabs: 'left', tabSize: 'fixed', tabPx: 48, panePx: 320, paneMin: 280, follow: false, tabText: false, edge: 'right', pages: true, // Layout tab: rebuilds the panel
+    mode: 'float', tabs: 'left', tabSize: 'fixed', tabPx: 48, sideTabPx: 38, panePx: 320, paneMin: 280, follow: false, tabText: false, edge: 'right', pages: true, // Layout tab: rebuilds the panel
     on: true, amount: 40, choice: 'b', picks: ['x'], combo: 'Alt+Shift+KeyT', // Controls tab
     color: '#ff6b6b', palette: ['#1a9fff', '#3ecf8e', '#f5b942'], bold: false, size: 'm', // Colors tab
   };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const LAYOUT = ['mode', 'tabs', 'tabSize', 'tabPx', 'panePx', 'paneMin', 'follow', 'tabText', 'edge', 'pages'];
+  const LAYOUT = ['mode', 'tabs', 'tabSize', 'tabPx', 'sideTabPx', 'panePx', 'paneMin', 'follow', 'tabText', 'edge', 'pages'];
   let ui;
 
   const build = (open) => {
     ui = DrawerUI.create({
       title: 'drawer-ui playground',
-      mode: state.mode, tabs: state.tabs, tabSize: state.tabSize, tabPx: state.tabPx, panePx: state.panePx, paneMin: state.paneMin, panesFollowTabs: state.follow, tabText: state.tabText, edge: state.edge, pages: state.pages,
+      mode: state.mode, tabs: state.tabs, tabSize: state.tabSize, tabPx: state.tabPx, sideTabPx: state.sideTabPx, panePx: state.panePx, paneMin: state.paneMin, panesFollowTabs: state.follow, tabText: state.tabText, edge: state.edge, pages: state.pages,
       search: true, logs: true, settings: true,
       hotkey: 'Backslash', // not ` like example.user.js, so on example.com the two don't both toggle
       storageKey: 'drawer-ui-playground',
@@ -45,8 +45,10 @@
           { type: 'select', key: 'tabs', label: 'Tab bar', options: [['left', 'Left'], ['top', 'Top'], ['right', 'Right'], ['bottom', 'Bottom']] },
           { type: 'select', key: 'edge', label: 'Drawer slides in from', options: [['right', 'Right'], ['left', 'Left'], ['top', 'Top'], ['bottom', 'Bottom']], disabled: (s) => s.mode !== 'drawer' },
           { type: 'select', key: 'tabSize', label: 'Tab size', options: [['fill', 'Fill the bar'], ['fixed', 'Fixed']], info: 'Fill: tabs share the tab bar\'s width (or height on the side). Fixed: same small size each. Tabs that don\'t fit scroll.' },
-          { type: 'slider', key: 'tabPx', label: 'Fixed tab size (px)', min: 32, max: 480, step: 8, input: true, live: false, presets: [48, 160, 320], disabled: (s) => s.tabSize !== 'fixed',
-            info: 'Width of each tab in a top or bottom tab bar, height in a side bar' },
+          { type: 'slider', key: 'tabPx', label: 'Fixed tab width, top/bottom bar (px)', min: 32, max: 480, step: 8, input: true, live: false, presets: [48, 160, 320], disabled: (s) => s.tabSize !== 'fixed' || s.tabs === 'left' || s.tabs === 'right',
+            info: 'Width of each tab when the tab bar is on the top or bottom' },
+          { type: 'slider', key: 'sideTabPx', label: 'Fixed tab height, left/right bar (px)', min: 24, max: 240, step: 2, input: true, live: false, presets: [38, 60, 100], disabled: (s) => s.tabSize !== 'fixed' || (s.tabs !== 'left' && s.tabs !== 'right'),
+            info: 'Height of each tab when the tab bar is on the left or right' },
           { type: 'toggle', key: 'follow', label: 'Panes follow the tab size', disabled: (s) => s.tabs === 'left' || s.tabs === 'right',
             info: 'Side-by-side panes (top/bottom drawer, fullscreen): each pane is as wide as its tab and sits right under it, and they scroll together. Needs the tab bar on top or bottom.' },
           { type: 'slider', key: 'panePx', label: 'Pane size (px)', min: 120, max: 1200, step: 20, input: true, live: false, presets: [320, 480, 640], disabled: (s) => s.tabSize !== 'fixed' || (s.follow && s.tabs !== 'left' && s.tabs !== 'right'),
@@ -55,7 +57,7 @@
             info: 'Side-by-side panes are never narrower than this; ones that don\'t fit scroll sideways (Ctrl+wheel, wheel over a short pane or a gap, Shift+wheel, or the scrollbar)' },
           { type: 'toggle', key: 'tabText', label: 'Show tab names when they fit', info: 'Tabs wider than about 96px show their section\'s name next to the icon' },
           { type: 'toggle', key: 'pages', label: 'One page per tab', info: 'Off: all sections in one scrolling list, and tabs scroll to them. Top/bottom drawers and fullscreen always show every page side by side.', disabled: (s) => s.mode === 'drawer' && (s.edge === 'top' || s.edge === 'bottom') },
-          { type: 'text', text: 'Floating window: drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered, ⛶ makes it fullscreen. The pill can be dragged too. Slide-in drawer: drag its inner edge to resize it, double-click the edge to reset.' },
+          { type: 'text', text: 'Floating window: drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered, ⛶ makes it fullscreen. The pill can be dragged too. Q / E (or gamepad LB / RB) switch tabs, gamepad View opens and closes, B closes. Slide-in drawer: drag its inner edge to resize it, double-click the edge to reset.' },
         ] },
         { id: 'controls', icon: '🎛️', title: 'Controls', items: [
           { type: 'row', items: [ // side by side
