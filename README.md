@@ -21,7 +21,7 @@ Or, without installing anything: open `demo.html` in a browser and press `` ` ``
 // ==UserScript==
 // @name     My script
 // @match    https://example.com/*
-// @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/drawer-ui.js
+// @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.3.0/drawer-ui.js
 // @grant    none   (or GM_getValue, GM_setValue, GM_registerMenuCommand: see below)
 // ==/UserScript==
 const state = { speed: 1, mode: 'auto', enabled: true }; // your defaults
@@ -45,6 +45,8 @@ const ui = DrawerUI.create({
   ],
 });
 ```
+
+Keep `@require` pointed at a version tag like `v1.3.0`, not `main`. Userscript managers keep the file they first downloaded, and GitHub caches `main` for 5 minutes, so a `main` link can leave a script running an older library than it was written for. Then the newer controls fail with "unknown item type" and their tabs won't open. A tag never changes, and moving to a new tag makes managers download it again.
 
 Without `@require` (for example a private copy), paste the contents of `drawer-ui.js` at the top of the userscript instead.
 
@@ -119,4 +121,5 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 - Don't query the drawer with `document.querySelector`: it lives in `ui.host.shadowRoot`.
 - After changing `state` from code, call `ui.render()`: it saves and redraws.
 - Report progress with `ui.log()` and `ui.toast()`. Let a long button action return a promise instead of managing its own spinner.
+- When you change `drawer-ui.js`, bump `VERSION`, push a matching tag (`git tag v1.4.0 && git push origin v1.4.0`), and point the `@require` lines in `example.user.js`, `test.user.js` and this README at the new tag.
 - Check changes with `test.html`. Open it in a browser, or run it headless, and read the PASS/FAIL lines: `msedge --headless=new --dump-dom test.html` (Chrome works the same way). It should end with `0 failed`.
