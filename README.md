@@ -3,7 +3,8 @@
 A settings panel for userscripts. One file, no dependencies, one global: `DrawerUI`.
 
 - **Two shapes:** a drawer that slides in from the right over a dimmed page (default; `edge` picks left, top or bottom instead, and you drag its inner edge to resize it), or a floating window (`mode: 'float'`). You drag the window by its header and resize it from the corner. It can minimize to its title bar or fade while you aren't hovering over it, and it remembers where you left it. Either shape has a ⛶ fullscreen button. The open/close pill can also be dragged.
-- **Controls:** pill switches, sliders (optionally with a number box), dropdowns, multi-select chips, color pickers and palette editors, key-combination recorders, and buttons that show a spinner, ✓ or ✕.
+- **Look:** flat and boxy, like a console's big-screen UI: dark slate panels, 1px borders, corners of 4px or less, no blur or heavy shadows, uppercase section labels, and a white focus ring plus a brighter background on whatever the mouse, keyboard or controller is on. The older rounded, glassy look is on the `legacy` branch (up to v1.17.0).
+- **Controls:** square switches, sliders (optionally with a number box), dropdowns, multi-select chips, color pickers and palette editors, key-combination recorders, and buttons that show a spinner, ✓ or ✕.
 - **Layout:** controls stacked or side by side (`row`), an icon tab bar (top, bottom or side), a built-in Layout tab where users pick the panel's shape, one long scrolling list or one page per tab, and a search box that filters controls by name.
 - **Extras:** a Logs tab (timestamps, levels, filter, clear, copy), stacking toast notifications, Dark / Light / Midnight / Follow-system themes, export / import / reset of settings, and userscript-manager menu commands.
 
