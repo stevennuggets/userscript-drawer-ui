@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -18,7 +18,7 @@
 .dim.on{opacity:1;pointer-events:auto}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:var(--w,340px);max-width:100vw;z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;border-left:1px solid rgba(var(--ov),.08);box-shadow:-12px 0 32px rgba(0,0,0,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateX(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s}
 .drawer.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
-.drawer.float{top:56px;bottom:auto;height:var(--h,480px);max-height:100vh;min-width:240px;min-height:140px;border:1px solid rgba(var(--ov),.1);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.45);overflow:hidden;resize:both;transform:scale(.97);opacity:0;transition:transform .18s,opacity .18s,visibility 0s linear .18s}
+.drawer.float{top:calc(56px + var(--n,0) * 36px);right:calc(var(--n,0) * 36px);bottom:auto;height:var(--h,480px);max-height:100vh;min-width:240px;min-height:140px;border:1px solid rgba(var(--ov),.1);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.45);overflow:hidden;resize:both;transform:scale(.97);opacity:0;transition:transform .18s,opacity .18s,visibility 0s linear .18s}
 .drawer.float.open{transform:none;opacity:1;transition:transform .18s,opacity .18s}
 .float .head{cursor:move;touch-action:none}
 .float.min{height:auto!important;min-height:0;resize:none}
@@ -116,7 +116,7 @@ option{background:var(--opt);color:var(--fg)}
 @keyframes tin{from{opacity:0;transform:translateY(8px)}}
 :focus-visible{outline:2px solid var(--accent,#1a9fff);outline-offset:2px}
 summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
-.handle{position:fixed;top:12px;right:12px;z-index:2147483647;padding:7px 12px;border-radius:999px;border:1px solid rgba(var(--ov),.1);background:var(--bg);color:var(--fg);font:600 12.5px system-ui,sans-serif;cursor:pointer;touch-action:none;box-shadow:0 4px 14px rgba(0,0,0,.35);transition:opacity .2s,transform .2s,background .15s}
+.handle{position:fixed;top:calc(12px + var(--n,0) * 42px);right:12px;z-index:2147483647;padding:7px 12px;border-radius:999px;border:1px solid rgba(var(--ov),.1);background:var(--bg);color:var(--fg);font:600 12.5px system-ui,sans-serif;cursor:pointer;touch-action:none;box-shadow:0 4px 14px rgba(0,0,0,.35);transition:opacity .2s,transform .2s,background .15s}
 .handle:hover{background:var(--in2)}
 .handle.hide,.handle.off{opacity:0;pointer-events:none;transform:translateX(8px)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
@@ -155,6 +155,10 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
   // A key combination is stored as 'Ctrl+Alt+Shift+Meta+<KeyboardEvent.code>' (modifiers optional, in that order)
   const combo = (e) => [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta', e.code].filter(Boolean).join('+');
   const keyLabel = (c) => c.split('+').map((k) => SYM[k] || k.replace(/^Key|^Digit/, '')).join('+');
+  // Several userscripts may each put a panel on one page: each gets a slot (its own default spot), and the one
+  // last clicked or opened goes on top. Every script @requires its own copy of this file, so the page is the only shared record.
+  const panels = () => document.querySelectorAll('[data-drawer-ui]');
+  const front = (host) => { for (const x of panels()) x.style.zIndex = x === host ? '2147483647' : '2147483646'; };
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const CSS_escape = (x) => (root.CSS?.escape ? root.CSS.escape(x) : String(x).replace(/["\\]/g, '\\$&'));
@@ -198,6 +202,11 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
 
     // --- DOM ---
     const host = h('div', { 'data-drawer-ui': o.title }), sh = host.attachShadow({ mode: 'open' });
+    const used = [...panels()].map((x) => +x.style.getPropertyValue('--n')); // older versions set none: that's slot 0
+    let slot = 0;
+    while (used.includes(slot)) slot++;
+    host.style.cssText = `position:fixed;top:0;left:0;z-index:2147483647;--n:${slot}`; // a stacking context, so front() can order whole panels
+    host.addEventListener('pointerdown', () => front(host), true);
     const dim = h('div', { class: 'dim', onclick: () => api.close() });
     const handle = h('button', { type: 'button', class: 'handle' + (o.handle === false ? ' off' : ''), onclick: () => Date.now() - dragged > 250 && api.open() }, o.title);
     const statusEl = h('div', { class: 'muted status' }, status), hintEl = h('span', { class: 'muted' });
@@ -432,6 +441,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     function show(v) {
       if (destroyed) return;
       isOpen = v; save();
+      if (v) front(host);
       if (!host.isConnected) document.documentElement.append(host); // the page may have replaced <body>
       drawer.classList.toggle('open', v); dim.classList.toggle('on', v && !float); handle.classList.toggle('hide', v);
       if (v && float) place(drawer, win.pos); // the screen may have shrunk since

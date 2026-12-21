@@ -11,7 +11,7 @@ It renders inside a shadow root, so the page's CSS can't restyle it and its CSS 
 
 Settings are saved with `GM_getValue` / `GM_setValue` when the script `@grant`s them, else in the page's `localStorage`.
 
-**Try it on any site:** with Tampermonkey or Violentmonkey installed, open [test.user.js](https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js) and click Install. On any page, click the "drawer-ui playground" pill (top right) or press `` ` ``. The playground changes nothing on the page. Its Layout tab switches between the floating window and the drawer, side and top tabs, and pages and scrolling, and the other tabs try every control, toast, log level and button state. Disable it when you're done.
+**Try it on any site:** with Tampermonkey or Violentmonkey installed, open [test.user.js](https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js) and click Install. On any page, click the "drawer-ui playground" pill (top right) or press `\`. The playground changes nothing on the page. Its Layout tab switches between the floating window and the drawer, side and top tabs, and pages and scrolling, and the other tabs try every control, toast, log level and button state. Disable it when you're done.
 
 Or, without installing anything: open `demo.html` in a browser and press `` ` ``. `example.user.js` uses every feature, and its `// === ADD NEW FEATURES HERE ===` comment shows where to add your own tabs and controls.
 

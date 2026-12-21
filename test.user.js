@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         drawer-ui playground
 // @namespace    https://github.com/stevennuggets/userscript-drawer-ui
-// @version      1.0
-// @description  Try every drawer-ui feature on any site. Click the "drawer-ui playground" pill (top right) or press `.
+// @version      1.1
+// @description  Try every drawer-ui feature on any site. Click the "drawer-ui playground" pill (top right) or press \.
 // @match        *://*/*
 // @noframes
 // @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/drawer-ui.js
@@ -28,7 +28,7 @@
       title: 'drawer-ui playground',
       mode: state.mode, tabs: state.tabs, pages: state.pages,
       search: true, logs: true, settings: true,
-      hotkey: 'Backquote',
+      hotkey: 'Backslash', // not ` like example.user.js, so on example.com the two don't both toggle
       storageKey: 'drawer-ui-playground',
       state,
       onChange: (key, value) => {
