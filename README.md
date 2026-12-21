@@ -121,5 +121,5 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 - Don't query the drawer with `document.querySelector`: it lives in `ui.host.shadowRoot`.
 - After changing `state` from code, call `ui.render()`: it saves and redraws.
 - Report progress with `ui.log()` and `ui.toast()`. Let a long button action return a promise instead of managing its own spinner.
-- When you change `drawer-ui.js`, bump `VERSION`, push a matching tag (`git tag v1.4.0 && git push origin v1.4.0`), and point the `@require` lines in `example.user.js`, `test.user.js` and this README at the new tag.
+- When you change `drawer-ui.js`, bump `VERSION`, commit, and push a matching tag (`git tag v1.4.0 && git push origin main v1.4.0`). Wait until `https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.4.0/drawer-ui.js` returns 200, which takes about a minute. Only then point the `@require` lines in `example.user.js`, `test.user.js` and this README at the new tag, and push that. Otherwise people who install in between get a cached 404, and managers report "Error loading dependencies".
 - Check changes with `test.html`. Open it in a browser, or run it headless, and read the PASS/FAIL lines: `msedge --headless=new --dump-dom test.html` (Chrome works the same way). It should end with `0 failed`.
