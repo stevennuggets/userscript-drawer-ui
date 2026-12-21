@@ -434,6 +434,15 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   ok('Reduce motion stops every animation but the hidden toast timer', an('.modal') === 'none' && an('.box') === 'none' && getComputedStyle(x.querySelector('.drawer')).transitionProperty === 'none' && an('.toast') === 'none' && an('.toast>i') === 'bar' && getComputedStyle(x.querySelector('.toast>i')).opacity === '0');
   u.destroy();
 }
+{ // text boxes, and the box that shows text
+  const st = { late: 'x' }, u = DrawerUI.create({ title: 'Txt', open: true, state: st, items: [{ type: 'textbox', key: 'name', label: 'Name', max: 5 }, { type: 'textbox', key: 'late', label: 'Late', rows: 3, live: false }, { type: 'box', label: 'Out', text: (s) => `<b>${s.name}</b>\n${s.late}` }] });
+  const x = u.host.shadowRoot, one = x.querySelector('input.txt'), big = x.querySelector('textarea.txt'), out = () => x.querySelector('.pad>.log').textContent, fire = (e, t) => e.dispatchEvent(new Event(t));
+  const start = st.name; one.value = 'Ann'; fire(one, 'input'); big.value = 'a\nb'; fire(big, 'input'); const waits = st.late;
+  ok('textbox: starts empty, applies while typing, or later with live: false', start === '' && st.name === 'Ann' && waits === 'x');
+  fire(big, 'change'); ok('box: shows plain text and follows the settings', st.late === 'a\nb' && out() === '<b>Ann</b>\na\nb' && !x.querySelector('.log b'));
+  u.importSettings({ name: 'much too long' }); ok('textbox: an import is cut to max', st.name === 'much ' && x.querySelector('input.txt').value === 'much ');
+  u.destroy();
+}
 { // two tabs, one store
   localStorage.removeItem('drawer-ui-test21');
   const mk = () => DrawerUI.create({ title: 'Tab', storageKey: 'drawer-ui-test21', settings: true, state: { a: false, n: 1 }, items: [{ type: 'toggle', key: 'a', label: 'A' }, { type: 'slider', key: 'n', label: 'N', min: 0, max: 9 }] });

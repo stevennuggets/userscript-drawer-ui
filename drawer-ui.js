@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.6.0';
+  const VERSION = '2.7.0';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten.
@@ -50,9 +50,9 @@
 .wbtn:hover,.wbtn:focus-visible{background:var(--hi);color:var(--fg);border-color:var(--bd)}
 .wbtn.on{color:var(--accent,#1a9fff)}
 .search{padding:8px 10px;border-bottom:1px solid var(--bd)}
-.q,.num{width:100%;padding:7px 10px;border-radius:var(--r);border:1px solid var(--bd);background:var(--in);color:var(--fg);font:inherit;outline:none;transition:border-color .12s,background .12s}
-.q:hover,.num:hover{background:var(--hi)}
-.q:focus,.num:focus{border-color:var(--accent,#1a9fff);background:var(--hi)}
+.q,.num,.txt{width:100%;padding:7px 10px;border-radius:var(--r);border:1px solid var(--bd);background:var(--in);color:var(--fg);font:inherit;outline:none;transition:border-color .12s,background .12s}
+.q:hover,.num:hover,.txt:hover{background:var(--hi)}
+.q:focus,.num:focus,.txt:focus{border-color:var(--accent,#1a9fff);background:var(--hi)}
 .num{width:76px;padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums}
 .tabs{display:flex;gap:2px;padding:6px 8px;border-bottom:1px solid var(--bd);overflow:auto hidden;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
 .tab{flex:1 0 48px;height:38px;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;overflow:hidden;border:0;border-radius:var(--r);background:transparent;color:var(--mut);font:17px var(--font);cursor:pointer;transition:background .12s,color .12s,box-shadow .12s}
@@ -164,6 +164,8 @@ option{background:var(--opt);color:var(--fg)}
 .logbar .q{flex:1;padding:5px 10px}
 .log{--mut:#8b929a;margin:8px 14px 14px;max-height:50vh;min-height:60px;overflow:auto;padding:8px 10px;border:1px solid var(--bd);border-radius:var(--r);background:#0f2138;color:#dcdedf;font:12px/1.55 ui-monospace,Consolas,monospace;user-select:text;scrollbar-width:thin;scrollbar-color:#3a4656 transparent} /* dark blue in every theme */
 .log div{white-space:pre-wrap;word-break:break-word}
+.pad>.log{margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
+textarea.txt{display:block;resize:vertical;min-height:34px;user-select:text;scrollbar-width:thin}
 .log time{color:var(--mut)}
 .ver{padding:0 14px;font-size:11px;color:var(--mut);user-select:text}
 .lv{color:var(--c)}
@@ -280,6 +282,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     if (it.type === 'multi') return v.filter((x) => isOpt(it, x));
     if (it.type === 'color') return hexOf(v) ?? undefined;
     if (it.type === 'palette') return v.map(hexOf).filter(Boolean);
+    if (it.type === 'textbox' && it.max) return v.slice(0, it.max);
     return v;
   }
 
@@ -558,7 +561,9 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     // Greyed out: an item with disabled: true or (state) => boolean is dimmed and can't be used (inert) while it's true.
     const isOff = (it) => (typeof it.disabled === 'function' ? !!it.disabled(state, api) : !!it.disabled);
     let gates = []; // [element, item] for every rendered item that has `disabled`
-    const regate = () => { for (const [el, it] of gates) { const off = isOff(it); el.classList.toggle('off', off); el.inert = off; } };
+    let texts = []; // [element, item] for every rendered text or box whose content is a function: kept up to date as settings change
+    const retext = () => { for (const [el, it] of texts) { const t = String(it.text(state) ?? ''); if (el.textContent !== t) el.textContent = t; } };
+    const regate = () => { retext(); for (const [el, it] of gates) { const off = isOff(it); el.classList.toggle('off', off); el.inert = off; } };
     const paint = (r) => r.style.setProperty('--p', `${((r.value - r.min) / (r.max - r.min || 1)) * 100}%`);
     const fmt = (it, v) => (it.format ? it.format(v) : String(v));
     const tip = (it) => (it.info ? h('span', { class: 'i', title: it.info }, ' ⓘ') : null);
@@ -666,7 +671,14 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         draw();
         return h('div', { class: 'row col', title: it.info }, h('span', {}, it.label, tip(it)), box);
       }
-      if (it.type === 'text') return h('div', { class: 'pad muted' }, typeof it.text === 'function' ? it.text(state) : it.text);
+      if (it.type === 'textbox') { // rows: several lines. live: false applies the text on Enter or when the box is left, not on every key
+        const t = h(it.rows ? 'textarea' : 'input', { type: it.rows ? null : 'text', class: 'txt', rows: it.rows, maxLength: it.max, placeholder: it.placeholder, value: String(v ?? ''), 'aria-label': it.label });
+        t.addEventListener(it.live === false ? 'change' : 'input', () => set(it, t.value));
+        return h('label', { class: 'row col', title: it.info }, h('span', {}, it.label, tip(it)), t);
+      }
+      const filled = (el) => { if (typeof it.text === 'function') texts.push([el, it]); else el.textContent = it.text ?? ''; return el; }; // functions: retext(), at the end of render()
+      if (it.type === 'text') return filled(h('div', { class: 'pad muted' }));
+      if (it.type === 'box') return h('div', { class: 'pad', title: it.info }, h('span', {}, it.label, tip(it)), filled(h('div', { class: 'log', role: 'region', 'aria-label': it.label || 'Text', tabindex: 0 })));
       if (it.type === 'log') {
         const list = h('div', { class: 'log', role: 'log', 'aria-label': 'Logs', tabindex: 0 }, logs.filter(logMatch).map(logRow));
         logList = list;
@@ -743,7 +755,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const hit = (it) => (it.type === 'row' ? (it.items || []).some(hit) : null) || [it.label, typeof it.text === 'string' && it.text].some((x) => x && String(x).toLowerCase().includes(query));
     function render() {
       refresh();
-      gates = [];
+      gates = []; texts = [];
       const scroll = body.scrollTop, scrollX = body.scrollLeft, all = secs();
       if (!o.pages) page = undefined;
       else if (!all.some((s) => s.id === page)) page = all[0]?.id; // first run, or the saved page is gone (kept while columns show every page)
@@ -889,9 +901,9 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     };
     const PAD = { 0: () => isOpen && padAimed() && padPress(), 1: padBack, 4: () => padTab(-1), 5: () => padTab(1),
       8: () => { if (isOpen) api.close(); else if (document.querySelector('[data-drawer-ui][data-pad]') === host) { api.open(); padFocus(padFirst()); } } };
-    // What the pad can stand on. Not text boxes (nothing to type with) or a palette's small × (Remove is in the color editor).
+    // What the pad can stand on. Not the small number and hex boxes (nothing to type with) or a palette's small × (Remove is in the color editor).
     const padTabs = () => (o.settings ? state.uiPadTabs : o.padTabs) !== false;
-    const navs = () => [...(modal() || drawer).querySelectorAll('button,summary,select,input,.log')].filter((e) => !e.disabled && !/^(text|number|search|file)$/.test(e.type) && !e.matches('.x') && (padTabs() || !tabs.contains(e)) && !e.closest('[inert]') && e.getClientRects().length && (e.checkVisibility?.() ?? true));
+    const navs = () => [...(modal() || drawer).querySelectorAll('button,summary,select,input,.log,.txt')].filter((e) => !e.disabled && (e.matches('.txt') || !/^(text|number|search|file)$/.test(e.type)) && !e.matches('.x') && (padTabs() || !tabs.contains(e)) && !e.closest('[inert]') && e.getClientRects().length && (e.checkVisibility?.() ?? true));
     const padFirst = () => { const n = navs(); return n.find((e) => body.contains(e)) || n[0]; };
     const regions = [head, tabs, body], regionOf = (e) => regions.findIndex((r) => r.contains(e));
     function padFocus(e, scroll = true) {
@@ -915,7 +927,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (!n.includes(cur)) return padFocus(padFirst());
       if (!v && cur.type === 'range') { cur[fwd ? 'stepUp' : 'stepDown'](+cur.dataset.step || 1); slid = cur; cur.dispatchEvent(new Event('input')); return; }
       if (!v && cur.tagName === 'SELECT') return padPick(cur, fwd ? 1 : -1);
-      if (v && cur === logList && (fwd ? cur.scrollHeight - cur.clientHeight - cur.scrollTop > 1 : cur.scrollTop > 0)) { cur.scrollTop += cur.clientHeight * (fwd ? 0.4 : -0.4); return; } // at its end, move on
+      if (v && cur.matches('.log') && (fwd ? cur.scrollHeight - cur.clientHeight - cur.scrollTop > 1 : cur.scrollTop > 0)) { cur.scrollTop += cur.clientHeight * (fwd ? 0.4 : -0.4); return; } // at its end, move on
       const box = (e) => { const r = e.getBoundingClientRect(); return v ? [r.top, r.bottom, r.left, r.right] : [r.left, r.right, r.top, r.bottom]; };
       const [a, b, lo, hi] = box(cur), reg = regionOf(cur), card = cur.closest('.card');
       const best = (list) => list.map((e) => { // nearest in that direction; being off to the side counts double
