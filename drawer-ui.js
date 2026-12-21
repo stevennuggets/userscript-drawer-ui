@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.11.0';
+  const VERSION = '1.12.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -53,7 +53,10 @@
 .q:focus,.num:focus{border-color:var(--accent,#1a9fff)}
 .num{width:76px;padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums}
 .tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid rgba(var(--ov),.06);overflow:auto hidden;scrollbar-width:none}
-.tab{flex:1 0 48px;height:38px;border:0;border-radius:8px;background:transparent;color:var(--mut);font:17px system-ui,sans-serif;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s}
+.tab{flex:1 0 48px;height:38px;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;overflow:hidden;border:0;border-radius:8px;background:transparent;color:var(--mut);font:17px system-ui,sans-serif;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s}
+.tl{display:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px system-ui,sans-serif}
+.tx .tab{container-type:inline-size}
+@container (min-width:96px){.tl{display:block}.letter{display:none}}
 .tab:hover{background:rgba(var(--ov),.07)}
 .tab:active{transform:scale(.94)}
 .tab.on{background:rgba(var(--ov),.12);box-shadow:inset 0 -2px 0 var(--accent,#1a9fff)}
@@ -65,17 +68,21 @@
 .t-left .tabs{border-right:1px solid rgba(var(--ov),.06)}
 .t-right .tabs{border-left:1px solid rgba(var(--ov),.06)}
 .t-bottom .tabs{border-bottom:0;border-top:1px solid rgba(var(--ov),.06)}
-.ts-fixed .tab{flex:0 0 48px}
-.t-left .tab,.t-right .tab{flex:none;width:40px}
+.ts-fixed .tab{flex:0 0 var(--tabpx,48px)}
+.t-left .tab,.t-right .tab{flex:0 0 var(--tabpx,38px);width:40px}
 .ts-fill.t-left .tab,.ts-fill.t-right .tab{flex:1 0 38px}
 .t-left .tab.on{box-shadow:inset 2px 0 0 var(--accent,#1a9fff)}
 .t-right .tab.on{box-shadow:inset -2px 0 0 var(--accent,#1a9fff)}
 .t-bottom .tab.on{box-shadow:inset 0 2px 0 var(--accent,#1a9fff)}
 .body{flex:1;overflow:auto;padding:10px 10px 18px;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
 .cols .body{display:flex;gap:8px;overflow:auto hidden;padding:10px;scroll-snap-type:x proximity;scroll-padding:0 10px}
-.cols .body>.card{flex:1 0 280px;margin:0;scroll-snap-align:start;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
+.cols .body>.card{flex:1 0 var(--panemin,280px);margin:0;scroll-snap-align:start;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
 .cols .phead{position:sticky;top:0;z-index:1;background:var(--bg)}
 .cols .empty{flex:1}
+.follow.cols .tabs{gap:8px}
+.pfixed.cols .body>.card{flex:0 0 max(var(--panepx),var(--panemin,280px))}
+.follow.ts-fixed.cols .body>.card,.follow.ts-fixed.cols .tab{flex:0 0 max(var(--tabpx,48px),var(--panemin,280px))}
+.follow.ts-fill.cols .tab{flex:1 0 var(--panemin,280px)}
 .card.flash{animation:flash .7s}
 @keyframes flash{from{border-color:var(--accent,#1a9fff)}}
 .empty{padding:24px;text-align:center;color:var(--mut)}
@@ -298,10 +305,16 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const tabPos = o.tabs === 'side' ? 'left' : ['bottom', 'left', 'right'].includes(o.tabs) ? o.tabs : 'top'; // 'side' is the old name for 'left'
     const edge = ['left', 'top', 'bottom'].includes(o.edge) ? o.edge : 'right'; // which screen edge the slide-in drawer comes from
     const tabSize = o.tabSize === 'fixed' || o.tabSize === 'fill' ? o.tabSize : tabPos === 'left' || tabPos === 'right' ? 'fixed' : 'fill';
-    const drawer = h('div', { class: `drawer t-${tabPos} ts-${tabSize}` + (float ? ' float' : ` e-${edge}`), role: 'dialog', 'aria-label': o.title },
+    // panesFollowTabs: each side-by-side pane is as wide as its tab and sits under it (top/bottom tab bar only); the two rows scroll together
+    const follow = !!o.panesFollowTabs && (tabPos === 'top' || tabPos === 'bottom');
+    const panePx = tabSize === 'fixed' && !follow && Number.isFinite(o.panePx); // fixed tabs, panes of their own width
+    const drawer = h('div', { class: `drawer t-${tabPos} ts-${tabSize}` + (follow ? ' follow' : '') + (panePx ? ' pfixed' : '') + (o.tabText ? ' tx' : '') + (float ? ' float' : ` e-${edge}`), role: 'dialog', 'aria-label': o.title },
       head, o.search && h('div', { class: 'search' }, q), h('div', { class: 'main' }, tabs, body));
     const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     if (o.width) drawer.style.setProperty('--w', typeof o.width === 'number' ? o.width + 'px' : o.width);
+    if (Number.isFinite(o.tabPx)) drawer.style.setProperty('--tabpx', clamp(o.tabPx, 24, 600) + 'px'); // a fixed tab's size along the bar
+    if (panePx) drawer.style.setProperty('--panepx', clamp(o.panePx, 120, 1200) + 'px');
+    if (Number.isFinite(o.paneMin)) drawer.style.setProperty('--panemin', clamp(o.paneMin, 120, 1200) + 'px'); // side-by-side panes are never narrower
     // Slide-in drawer: drag its inner edge to resize it (arrow keys when focused, double-click for the default size).
     // A left/right drawer's size is its width, a top/bottom drawer's its height; each edge keeps its own (win.size[edge], CSS px).
     const zoom = () => (zoomOK ? clamp((o.settings ? state.uiScale : o.scale ?? 100) / 100, 0.5, 2) : 1);
@@ -578,7 +591,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       const r = b.getBoundingClientRect(), side = tabPos === 'left' || tabPos === 'right';
       const [lo, hi, tlo, thi] = side ? [r.top, r.bottom, tr.top, tr.bottom] : [r.left, r.right, tr.left, tr.right];
       const d = lo < tlo ? lo - tlo - 10 : hi > thi ? hi - thi + 10 : 0;
-      if (d) tabs[side ? 'scrollTop' : 'scrollLeft'] += d / z;
+      if (d && !(follow && cols())) tabs[side ? 'scrollTop' : 'scrollLeft'] += d / z; // following panes: the bar scrolls with the panes
     };
     const hit = (it) => (it.type === 'row' ? (it.items || []).some(hit) : null) || [it.label, typeof it.text === 'string' && it.text].some((x) => x && String(x).toLowerCase().includes(query));
     function render() {
@@ -599,7 +612,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         const d = body.querySelector(`details[data-id="${CSS_escape(s.id)}"]`);
         d.open = open[s.id] = true; save(); // the details 'toggle' event comes a moment later
         d.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
-      } }, s.icon || s.title[0])) : []));
+      } }, h('span', { class: s.icon ? 'ic' : 'ic letter', 'aria-hidden': 'true' }, s.icon || s.title[0]), o.tabText ? h('span', { class: 'tl' }, s.title) : null)) : [])); // tabText: the name shows once the tab is wide enough
       tabs.style.display = all.length > 1 ? '' : 'none';
       // While searching: every section, as flat cards holding only the matches (a section whose title matches keeps all its items)
       const its = (s) => (!query || s.title.toLowerCase().includes(query) ? s.items || [] : (s.items || []).filter(hit));
@@ -634,10 +647,19 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
 
     // --- events ---
     body.addEventListener('scroll', markTab, { passive: true });
-    // the mouse wheel scrolls sideways where the content only scrolls sideways: a top/bottom tab bar, and the gaps between panes
+    // Following panes: the panes lead (they snap to pane edges) and the tab bar copies them. The tab bar moves the panes
+    // only when it is somewhere we didn't put it (a touch swipe), so our own copy never moves the panes back mid-scroll.
+    let copied = 0;
+    if (follow) {
+      body.addEventListener('scroll', () => { if (cols()) { tabs.scrollLeft = body.scrollLeft; copied = tabs.scrollLeft; } }, { passive: true });
+      tabs.addEventListener('scroll', () => { if (cols() && tabs.scrollLeft !== copied) body.scrollLeft = tabs.scrollLeft; }, { passive: true });
+    }
+    // the mouse wheel scrolls sideways where the content only scrolls sideways: a top/bottom tab bar, and the side-by-side
+    // panes (over a gap, or over a pane with nothing to scroll up or down; a longer pane scrolls down first)
+    const tall = (c) => c && c.scrollHeight > c.clientHeight + 1;
     for (const el of [tabs, body]) el.addEventListener('wheel', (e) => {
-      if ((el === tabs && (tabPos === 'left' || tabPos === 'right')) || (el === body && (!cols() || e.target.closest('.card'))) || el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-      e.preventDefault(); el.scrollLeft += e.deltaY;
+      if ((el === tabs && (tabPos === 'left' || tabPos === 'right')) || (el === body && (!cols() || tall(e.target.closest('.card')))) || el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      e.preventDefault(); (follow && cols() ? body : el).scrollLeft += e.deltaY; // following panes: the wheel moves the panes, the tab bar follows
     }, { passive: false });
     drawer.addEventListener('keydown', (e) => { if (e.key === 'Escape') api.close(); });
     // The page (often a game) must not see clicks, keys or scrolls aimed at the drawer.

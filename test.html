@@ -315,11 +315,48 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   ok('the mouse wheel scrolls the tab bar sideways', t.scrollLeft > 0);
   u.destroy();
 }
+{ // a side tab bar that doesn't fit scrolls up and down, and keeps the picked tab in view
+  const u = DrawerUI.create({ title: 'ManySide', mode: 'float', tabs: 'left', pages: true, open: true, sections: many(16) }), x = u.host.shadowRoot, t = x.querySelector('.tabs');
+  x.querySelector('.tab[data-id=s15]').click();
+  const tb = x.querySelector('.tab[data-id=s15]').getBoundingClientRect(), tr = t.getBoundingClientRect();
+  ok('too many side tabs scroll up/down, and the picked one is scrolled into view', t.scrollHeight > t.clientHeight && t.scrollTop > 0 && tb.top >= tr.top - 0.5 && tb.bottom <= tr.bottom + 0.5);
+  u.destroy();
+}
 { // tabSize
   const w = (o) => { const u = DrawerUI.create({ title: 'S', open: true, sections: many(2), ...o }), r = rects(u.host.shadowRoot, '.tab'); u.destroy(); return r; };
   const fill = w({}), fixed = w({ tabSize: 'fixed' }), sideFixed = w({ tabs: 'left' }), sideFill = w({ tabs: 'left', tabSize: 'fill' });
   ok('tabSize: top tabs fill the bar by default, or are 48px with fixed', fill[0].width > 100 && Math.round(fixed[0].width) === 48);
   ok('tabSize: side tabs are 38px tall by default, or fill the height with fill', Math.round(sideFixed[0].height) === 38 && sideFill[0].height > 100);
+}
+{ // tabPx and panesFollowTabs
+  const w = (o) => { const u = DrawerUI.create({ title: 'P', open: true, sections: many(3), ...o }), r = rects(u.host.shadowRoot, '.tab'); u.destroy(); return r; };
+  ok('tabPx sets a fixed tab\'s width, or its height in a side bar', Math.round(w({ tabSize: 'fixed', tabPx: 120 })[0].width) === 120 && Math.round(w({ tabs: 'left', tabPx: 60 })[0].height) === 60);
+  const lined = (x) => { const t = rects(x, '.tab'), c = rects(x, '.body > .card'); return t.length === c.length && t.every((r, i) => Math.abs(r.left - c[i].left) < 1 && Math.abs(r.width - c[i].width) < 1); };
+  const u = DrawerUI.create({ title: 'F', edge: 'bottom', tabSize: 'fixed', tabPx: 300, panesFollowTabs: true, open: true, sections: many(8) }), x = u.host.shadowRoot, b = x.querySelector('.body'), t = x.querySelector('.tabs');
+  ok('panesFollowTabs: every pane is as wide as its tab and sits under it', lined(x) && Math.round(rects(x, '.body > .card')[0].width) === 300);
+  b.scrollLeft = 700; b.dispatchEvent(new Event('scroll')); await tick(50); // headless Edge sends no scroll events by itself
+  ok('panesFollowTabs: scrolling the panes scrolls the tab bar with them', b.scrollLeft > 0 && t.scrollLeft === b.scrollLeft && lined(x));
+  t.scrollLeft = 0; t.dispatchEvent(new Event('scroll')); await tick(50);
+  ok('panesFollowTabs: scrolling the tab bar scrolls the panes with it', b.scrollLeft === 0 && lined(x));
+  u.destroy();
+  const u2 = DrawerUI.create({ title: 'F2', edge: 'top', panesFollowTabs: true, open: true, sections: many(3) }), x2 = u2.host.shadowRoot;
+  ok('panesFollowTabs with fill tabs: tabs and panes share the width evenly', lined(x2) && Math.abs(rects(x2, '.tab')[0].width - rects(x2, '.tab')[2].width) < 1);
+  u2.destroy();
+  const u3 = DrawerUI.create({ title: 'F3', edge: 'top', tabs: 'left', panesFollowTabs: true, open: true, sections: many(3) });
+  ok('panesFollowTabs has no effect with a side tab bar', !u3.host.shadowRoot.querySelector('.follow')); u3.destroy();
+}
+{ // panePx, paneMin, tabText
+  const pw = (o) => { const u = DrawerUI.create({ title: 'PW', edge: 'top', open: true, sections: many(2), ...o }), x = u.host.shadowRoot, r = { c: rects(x, '.body > .card'), t: rects(x, '.tab'), b: x.querySelector('.body') }; r.over = r.b.scrollWidth > r.b.clientWidth; u.destroy(); return r; };
+  ok('panePx sets the pane width when tabs are fixed', pw({ tabSize: 'fixed', panePx: 400 }).c.every((r) => Math.round(r.width) === 400));
+  ok('panePx has no effect with fill tabs', pw({ panePx: 400 }).c.every((r) => Math.round(r.width) !== 400));
+  const mn = pw({ paneMin: 800 }); // wider than half of any test window
+  ok('paneMin: panes are never narrower, and scroll when they do not fit', mn.c.every((r) => r.width >= 799.5) && mn.over);
+  const f = pw({ tabSize: 'fixed', tabPx: 120, panesFollowTabs: true });
+  ok('following panes respect paneMin (280 by default), and their tabs grow with them', f.c.every((r, i) => Math.round(r.width) === 280 && Math.abs(f.t[i].width - r.width) < 1 && Math.abs(f.t[i].left - r.left) < 1));
+  const tx = (o) => { const u = DrawerUI.create({ title: 'TX', open: true, tabText: true, sections: many(2), ...o }), l = u.host.shadowRoot.querySelector('.tab .tl'), v = [l.offsetWidth > 0, l.textContent]; u.destroy(); return v; };
+  const wide = tx({}), narrow = tx({ tabs: 'left' }), off = DrawerUI.create({ title: 'TX0', sections: many(2) });
+  ok('tabText shows the name in tabs wide enough for it, not in narrow ones', wide[0] && wide[1] === 'Section 0' && !narrow[0]);
+  ok('no tabText: tabs hold only the icon', !off.host.shadowRoot.querySelector('.tl')); off.destroy();
 }
 { // columns in a top/bottom drawer
   const u = DrawerUI.create({ title: 'Cols', edge: 'bottom', pages: true, open: true, sections: many(3) }), x = u.host.shadowRoot, c = rects(x, '.body > .card');
@@ -327,6 +364,8 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   ok('every pane on screen has its tab lit', [...x.querySelectorAll('.tab.on')].length === 3);
   u.destroy();
   const u2 = DrawerUI.create({ title: 'Cols2', edge: 'top', open: true, sections: many(12) }), x2 = u2.host.shadowRoot, b2 = x2.querySelector('.body');
+  b2.scrollLeft = 0; x2.querySelector('.card[data-id=s1]').dispatchEvent(new WheelEvent('wheel', { deltaY: 200, bubbles: true, cancelable: true, composed: true }));
+  ok('the wheel over a short pane scrolls the panes sideways', b2.scrollLeft > 0); b2.scrollLeft = 0;
   ok('panes that do not fit scroll left/right, at least 280px each', b2.scrollWidth > b2.clientWidth && rects(x2, '.body > .card').every((r) => r.width >= 279.5) && !x2.querySelector('.tab[data-id=s11]').classList.contains('on'));
   const mm = window.matchMedia; window.matchMedia = () => ({ matches: true }); // reduced motion: instant scroll (headless never runs smooth scrolling)
   x2.querySelector('.tab[data-id=s11]').click(); window.matchMedia = mm; await tick(50); b2.dispatchEvent(new Event('scroll'));
