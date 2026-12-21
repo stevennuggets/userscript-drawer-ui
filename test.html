@@ -408,6 +408,27 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   const keys = (o) => { const u = DrawerUI.create({ title: 'Hint', hotkey: 'F8', sections: many(2), ...o }), k = [...u.host.shadowRoot.querySelectorAll('.hints kbd')].map((e) => e.textContent).join(); u.destroy(); return k; };
   ok('button hints name the keys that work, and hints: false hides them', keys({}) === 'Q,E,Esc,F8' && keys({ tabKeys: false }) === 'Esc,F8' && keys({ hints: false }) === '');
 }
+{ // two tabs, one store
+  localStorage.removeItem('drawer-ui-test21');
+  const mk = () => DrawerUI.create({ title: 'Tab', storageKey: 'drawer-ui-test21', settings: true, state: { a: false, n: 1 }, items: [{ type: 'toggle', key: 'a', label: 'A' }, { type: 'slider', key: 'n', label: 'N', min: 0, max: 9 }] });
+  const vals = () => JSON.parse(localStorage.getItem('drawer-ui-test21')).values;
+  const t1 = mk(), t2 = mk();
+  t1.importSettings({ a: true }); t2.open(); t2.importSettings({ n: 7 });
+  ok('a second tab keeps the first one\'s changes when it saves its own', vals().a === true && vals().n === 7);
+  t2.importSettings({ a: false }); ok('and still writes a value it had all along when the user sets it', vals().a === false);
+  t1.destroy(); t2.destroy();
+}
+{ // Esc with the focus on the page, and closing over a question
+  const esc = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+  let toggles = 0; const u = DrawerUI.create({ title: 'Esc', items: [], onToggle: () => toggles++ });
+  u.open(); toggles = 0; esc(); ok('Esc closes a drawer that does not have the focus, once', !u.isOpen() && toggles === 1);
+  const q = () => u.host.shadowRoot.querySelector('.modal');
+  u.open(); const a1 = u.confirm('Sure?'); esc(); ok('Esc cancels a question first', !q() && u.isOpen() && (await a1) === false);
+  const a2 = u.confirm('Sure?'); u.close(); ok('closing the panel cancels its question', !q() && (await a2) === false);
+  u.destroy();
+  const f = DrawerUI.create({ title: 'EscF', mode: 'float', open: true, items: [] });
+  esc(); ok('Esc leaves a floating window alone while the user is on the page', f.isOpen()); f.destroy();
+}
 { // gamepad navigation, with a fake pad
   const pad = { index: 0, mapping: 'standard', axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
   Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true });
@@ -420,13 +441,17 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   await press(13); await press(15); ok('gamepad: down moves on, right raises the slider', st.n === 6);
   await press(13); await press(0); ok('gamepad: A picks the next dropdown option', st.m === 'y');
   await press(1); ok('gamepad: B closes', !u.isOpen());
+  pad.mapping = ''; u.open(); await press(1); ok('gamepad: other kinds of controllers are ignored', u.isOpen()); pad.mapping = 'standard';
   u.destroy();
   const sl = {}, v = DrawerUI.create({ title: 'PadLay', open: true, layout: true, pages: true, state: sl, sections: many(2) }), sh = () => v.host.shadowRoot;
   await press(5); await press(5); ok('gamepad: RB goes to the next tab and lands on its first control', sh().querySelector('.tab.on').dataset.id === '_layout' && sh().activeElement?.tagName === 'SELECT');
   pad.buttons[0].pressed = true; await tick(300);
   ok('gamepad: a layout change keeps the place, and holding A changes it only once', sl.uiMode === 'float' && sh().querySelector('.drawer.float') && sh().activeElement?.tagName === 'SELECT');
   pad.buttons[0].pressed = false; await tick(60);
-  v.destroy(); delete navigator.getGamepads; window.requestAnimationFrame = raf; window.cancelAnimationFrame = caf;
+  v.destroy();
+  let boom = true; const w = DrawerUI.create({ title: 'PadErr', open: true, items: [], onToggle: (is) => { if (!is && boom) { boom = false; throw new Error('test: onToggle fails once'); } } });
+  await press(1); w.open(); await press(1); ok('gamepad: an error in onToggle does not stop it', !boom && !w.isOpen()); w.destroy();
+  delete navigator.getGamepads; window.requestAnimationFrame = raf; window.cancelAnimationFrame = caf;
 }
 { // layout: true
   localStorage.removeItem('drawer-ui-test20');

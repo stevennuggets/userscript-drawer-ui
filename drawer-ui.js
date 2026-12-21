@@ -4,16 +4,16 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.3.0';
+  const VERSION = '2.3.1';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
-  // --bd borders, --hi the hover/focus brighten, --ov the "r,g,b" of the few remaining overlays.
-  const LIGHT = '--ring:#15181e;--bg:#f3f5f7;--card:#ffffff;--bd:#cfd5dc;--hi:#e4e9ef;--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e4e9ef;--opt:#fff;--knob:#fff';
+  // --bd borders, --hi the hover/focus brighten.
+  const LIGHT = '--ring:#15181e;--bg:#f3f5f7;--card:#ffffff;--bd:#cfd5dc;--hi:#e4e9ef;--fg:#15181e;--mut:#5d6675;--trk:#c6ccd6;--in:#fff;--opt:#fff;--knob:#fff';
   const CSS = `
-:host{all:initial;--r:2px;--ring:#fff;--bg:#0e141b;--card:#1a2029;--bd:#2a3441;--hi:#232c38;--fg:#dcdedf;--mut:#8b929a;--ov:255,255,255;--trk:#2a3441;--in:#1a2029;--in2:#232c38;--opt:#0e141b;--knob:#dcdedf;--font:"Motiva Sans","Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+:host{all:initial;--r:2px;--ring:#fff;--bg:#0e141b;--card:#1a2029;--bd:#2a3441;--hi:#232c38;--fg:#dcdedf;--mut:#8b929a;--trk:#2a3441;--in:#1a2029;--opt:#0e141b;--knob:#dcdedf;--font:"Motiva Sans","Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
 :host([data-theme=light]){${LIGHT}}
 @media (prefers-color-scheme:light){:host([data-theme=system]){${LIGHT}}}
-:host([data-theme=midnight]){--bg:#000;--card:#0b0e12;--bd:#1e252e;--hi:#161c24;--mut:#8a93a3;--trk:#1e252e;--in:#0b0e12;--in2:#161c24;--opt:#000}
+:host([data-theme=midnight]){--bg:#000;--card:#0b0e12;--bd:#1e252e;--hi:#161c24;--mut:#8a93a3;--trk:#1e252e;--in:#0b0e12;--opt:#000}
 *{box-sizing:border-box}
 .dim{position:fixed;inset:0;z-index:2147483645;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s ease}
 .dim.on{opacity:1;pointer-events:auto}
@@ -92,7 +92,7 @@
 .hints{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 14px;padding:7px 16px;background:var(--card);border-top:1px solid var(--bd);color:var(--mut);font-size:11px}
 .hint{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;transition:opacity .12s}
 .hint kbd{min-width:18px;padding:1px 5px;border:1px solid var(--mut);border-radius:var(--r);color:var(--fg);font:700 10px/14px var(--font);text-align:center}
-.float:not(.full):not(:hover):not(:focus-within) .hint.aim{opacity:.4}
+.float:not(.full):not(:hover):not(:focus-within) .hint.aim,:host([data-onpad]) .float:not(.full):not(:focus-within) .hint.aim{opacity:.4}
 .empty{padding:24px;text-align:center;color:var(--mut)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:calc(var(--r) * 1.5);margin:0 0 8px;overflow:hidden}
 summary,.phead{list-style:none;display:flex;align-items:center;gap:10px;padding:11px 14px;font-weight:700;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
@@ -316,6 +316,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const accept = (k, v) => fit(byKey[k], state[k], v);
     const saved = o._saved || (o.storageKey ? storage.get(o.storageKey, null) : null); // _saved: a layout rebuild hands over the old panel's state
     const sv = valuesOf(saved);
+    const known = o._known || {}; // key -> its value (JSON) as this tab last loaded or saved it, see save()
     const open = {}, defaults = o._defaults || {}; // a rebuild keeps the real defaults, so Reset still goes back to them
     let items = [], byKey = {}, keys = [];
     function refresh() { // collect the items again: render() calls this, so controls a script adds later get defaults, saved values and hotkeys
@@ -328,6 +329,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         defaults[k] = structuredClone(state[k]);
         const v = k in sv ? accept(k, sv[k]) : undefined;
         if (v !== undefined) state[k] = v;
+        known[k] = JSON.stringify(state[k]);
       }
       for (const s of secs()) if (!(s.id in open)) open[s.id] = saved?.sections?.[s.id] ?? !!s.open;
     }
@@ -340,7 +342,17 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     }
     let page = saved?.page, isOpen = saved?.open ?? !!o.open, status = o.status || '', destroyed = false, query = '', dragged = 0;
     const values = () => ({ ...sv, ...Object.fromEntries(keys.map((k) => [k, state[k]])) });
-    const save = () => { if (o.storageKey) storage.set(o.storageKey, { values: values(), sections: open, page, open: isOpen, ...win }); };
+    // Other tabs save here too: start from what is stored now and write only the settings this tab changed
+    const save = () => {
+      if (!o.storageKey) return;
+      const vals = { ...valuesOf(storage.get(o.storageKey, null)) };
+      for (const k of keys) {
+        const j = JSON.stringify(state[k]);
+        if (j !== known[k] || !(k in vals)) vals[k] = state[k];
+        known[k] = j;
+      }
+      storage.set(o.storageKey, { values: vals, sections: open, page, open: isOpen, ...win });
+    };
     const hot = () => (o.settings ? state.uiHotkey : o.hotkey) || '';
 
     // --- DOM ---
@@ -352,12 +364,12 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     host.addEventListener('pointerdown', () => front(host), true);
     const dim = h('div', { class: 'dim', onclick: () => api.close() });
     const handle = h('button', { type: 'button', class: 'handle' + (o.handle === false ? ' off' : ''), onclick: () => Date.now() - dragged > 250 && api.open() }, o.title);
-    const statusEl = h('div', { class: 'muted status' }, status), hintEl = h('span', { class: 'muted' });
+    const statusEl = h('div', { class: 'muted status' }, status);
     const wbtn = (icon, title, fn) => h('button', { type: 'button', class: 'wbtn', title, 'aria-label': title, onclick: fn }, icon);
     const minBtn = float && wbtn('–', 'Minimize', () => { win.min = !win.min; save(); layout(); });
     const ghostBtn = float && wbtn('◐', 'Fade when not hovered', () => { win.ghost = !win.ghost; save(); layout(); });
     const fullBtn = wbtn('⛶', 'Fullscreen', () => { win.full = !win.full; save(); layout(); render(); });
-    const head = h('div', { class: 'head' }, h('div', { class: 'title' }, h('span', { class: 'name' }, o.title), hintEl, minBtn, ghostBtn, fullBtn, wbtn('✕', 'Close', () => api.close())), statusEl);
+    const head = h('div', { class: 'head' }, h('div', { class: 'title' }, h('span', { class: 'name' }, o.title), minBtn, ghostBtn, fullBtn, wbtn('✕', 'Close', () => api.close())), statusEl);
     const q = h('input', { type: 'search', class: 'q', placeholder: 'Search…', 'aria-label': 'Search settings', oninput: () => { query = q.value.trim().toLowerCase(); body.scrollTop = 0; render(); } });
     const tabs = h('nav', { class: 'tabs', 'aria-label': 'Sections' }), body = h('div', { class: 'body' });
     const tabPos = tabsOf(o), edge = edgeOf(o); // edge: which screen edge the slide-in drawer comes from
@@ -373,7 +385,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     let onPad = false; // the last input came from a gamepad: the hints name its buttons
     let padAt = null; // { el, r, i }: the control the gamepad is on, its region (header, tabs, body) and place in it, to find it again after a redraw
     const setPad = (v) => { if (!v) padAt = null; if (v !== onPad) { onPad = v; host.toggleAttribute('data-onpad', v); drawHints(); } };
-    // aim: binds a floating window only takes while the user is at it (dimmed otherwise, see aimed())
+    // aim: binds a floating window only takes while the user is at it (dimmed otherwise, see aimed() and padAimed())
     function drawHints() {
       if (!hints) return;
       const hk = hot(), hint = (keys, text, aim) => h('span', { class: 'hint' + (aim ? ' aim' : '') }, keys.map((k) => h('kbd', {}, k)), text);
@@ -428,8 +440,6 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (accent) host.style.setProperty('--accent', accent);
       const rad = o.settings ? state.uiRadius : o.radius; // corners: controls get this, cards 1.5x, the window 2x
       if (Number.isFinite(rad)) host.style.setProperty('--r', clamp(rad, 0, 12) + 'px');
-      const hk = hot();
-      hintEl.textContent = hints ? '' : hk ? `${hotLabel(hk)} or Esc` : 'Esc closes'; // the hint bar says it already
       drawHints();
       drawer.classList.toggle('full', win.full); drawer.classList.toggle('cols', cols());
       fullBtn.classList.toggle('on', win.full); fullBtn.setAttribute('aria-pressed', String(win.full));
@@ -488,14 +498,14 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     root.addEventListener('resize', onResize);
 
     // --- controls ---
-    const set = (it, v) => { state[it.key] = v; save(); layout(); regate(); if (o.layout && LAYOUT_KEYS.has(it.key)) relayout(); it.onChange?.(v, state, api); o.onChange?.(it.key, v, state, api); };
+    const set = (it, v) => { state[it.key] = v; delete known[it.key]; /* always written, even if this tab had the same value */ save(); layout(); regate(); if (o.layout && LAYOUT_KEYS.has(it.key)) relayout(); it.onChange?.(v, state, api); o.onChange?.(it.key, v, state, api); };
     // A new panel in place of this one, in the same ui object; the timer makes Reset or Import (many keys at once) one rebuild
     let relaid = 0;
     const relayout = () => { clearTimeout(relaid); relaid = setTimeout(() => {
       if (destroyed) return;
       const kept = [...toasts.children], snap = { values: values(), sections: open, page, open: isOpen, ...win };
       api.destroy();
-      create({ ...o0, state, _api: api, _saved: snap, _defaults: defaults, _logs: logs, _padAt: padAt, _padDown: padDown });
+      create({ ...o0, state, _api: api, _saved: snap, _defaults: defaults, _known: known, _logs: logs, _padAt: padAt, _padDown: padDown });
       api.host.shadowRoot.querySelector('.toasts').append(...kept);
     }); };
     // Greyed out: an item with disabled: true or (state) => boolean is dimmed and can't be used (inert) while it's true.
@@ -724,7 +734,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     function show(v) {
       if (destroyed) return;
       isOpen = v; save();
-      if (!v) { stopRecording(); padAt = null; }
+      if (!v) { cancelModal(); stopRecording(); padAt = null; }
       if (v) front(host);
       if (!host.isConnected) document.documentElement.append(host); // the page may have replaced <body>
       drawer.classList.toggle('open', v); dim.classList.toggle('on', v && !float); handle.classList.toggle('hide', v);
@@ -745,9 +755,11 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if ((el === tabs && (tabPos === 'left' || tabPos === 'right')) || (el === body && (!cols() || (!e.ctrlKey && tall(e.target.closest('.card'))))) || sc.scrollWidth <= sc.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
       e.preventDefault(); sc.scrollLeft += e.deltaY;
     }, { passive: false });
-    drawer.addEventListener('keydown', (e) => { if (e.key === 'Escape') api.close(); });
+    drawer.addEventListener('keydown', (e) => { if (e.key === 'Escape') api.close(); }); // from a text box in the panel; onKey does the rest
     // The page (often a game) must not see clicks, keys or scrolls aimed at the drawer.
     for (const ev of KEYS) host.addEventListener(ev, (e) => e.stopPropagation());
+    const modal = () => sh.querySelector('.modal');
+    const cancelModal = () => { const m = modal(); m?.querySelector('.mini').click(); return !!m; }; // its Cancel button
     const onKey = (e) => {
       if (!e.code) return;
       setPad(false);
@@ -766,10 +778,13 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (c === hot()) { e.preventDefault(); return api.toggle(); }
       let used = false;
       for (const it of items) if (it.type === 'hotkey' && it.onPress && state[it.key] === c && !isOff(it)) { e.preventDefault(); it.onPress(api, state); used = true; }
+      if (!used && c === 'Escape' && (modal() || (isOpen && aimed()))) { e.preventDefault(); e.stopPropagation(); if (!cancelModal()) api.close(); return; } // focus is often on the page
       if (!used && isOpen && aimed() && o.tabKeys !== false && (c === 'KeyQ' || c === 'KeyE')) { e.preventDefault(); e.stopPropagation(); stepTab(c === 'KeyE' ? 1 : -1); } // Q / E: previous / next tab
     };
-    // A floating window can stay open over a game: Q / E and the pad's LB / RB / B are for it only while the mouse is over it or it has focus
-    const aimed = () => !float || win.full || drawer.matches(':hover') || !!sh.activeElement || !!padAt;
+    // A floating window can stay open over a game: Q / E and Esc are for it only while the mouse is over it or it has focus
+    // The pad doesn't count the mouse: a pad player leaves it lying anywhere, and A would flip switches during the game
+    const padAimed = () => !float || win.full || !!modal() || !!padAt || (!!sh.activeElement && sh.activeElement !== handle);
+    const aimed = () => padAimed() || drawer.matches(':hover');
     // previous/next tab; with several panes on screen, from the first (back) or last (forward) of them
     function stepTab(d) {
       const b = [...tabs.children], on = b.map((x, i) => (x.classList.contains('on') ? i : -1)).filter((i) => i >= 0);
@@ -782,19 +797,17 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     // Gamepad (standard layout): LB / RB previous / next tab and B closes while open, View/Back opens and closes.
     // Pads have no events for buttons, so poll once a frame, and only while one is connected.
     // View opens only the first panel on the page that has pad support: every script's copy sees the same press.
-    const modal = () => sh.querySelector('.modal');
     const padTab = (d) => {
-      if (!isOpen || !aimed() || modal()) return;
+      if (!isOpen || !padAimed() || modal()) return;
       const id = stepTab(d);
       if (id) padFocus(navs().find((e) => body.contains(e) && e.closest('.card')?.dataset.id === id), false); // the tab click scrolls by itself
     };
     const padBack = () => {
-      if (!isOpen || !aimed()) return;
-      if (modal()) modal().querySelector('.mini').click(); // Cancel
-      else if (recording) stopRecording();
+      if (cancelModal() || !isOpen || !padAimed()) return;
+      if (recording) stopRecording();
       else api.close();
     };
-    const PAD = { 0: () => isOpen && aimed() && padPress(), 1: padBack, 4: () => padTab(-1), 5: () => padTab(1),
+    const PAD = { 0: () => isOpen && padAimed() && padPress(), 1: padBack, 4: () => padTab(-1), 5: () => padTab(1),
       8: () => { if (isOpen) api.close(); else if (document.querySelector('[data-drawer-ui][data-pad]') === host) { api.open(); padFocus(padFirst()); } } };
     // What the pad can stand on. Not text boxes (nothing to type with) or color swatches (browsers only open the picker for a real click).
     const navs = () => [...(modal() || drawer).querySelectorAll('button,summary,select,input')].filter((e) => !e.disabled && !/^(text|number|search|color|file)$/.test(e.type) && !e.closest('[inert]') && e.getClientRects().length && (e.checkVisibility?.() ?? true));
@@ -843,7 +856,6 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (cur.tagName === 'SELECT') padPick(cur, 1); else if (cur.type !== 'range') cur.click();
     }
     const padDir = (g) => { // D-pad, else the left stick
-      if (g.mapping !== 'standard') return '';
       const p = ['up', 'down', 'left', 'right'].find((_, i) => g.buttons[12 + i]?.pressed);
       const [x = 0, y = 0] = g.axes;
       return p || (Math.max(Math.abs(x), Math.abs(y)) < 0.5 ? '' : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up');
@@ -854,13 +866,15 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       padRaf = 0;
       if (destroyed) return;
       let pads;
-      try { pads = [...(navigator.getGamepads() || [])].filter(Boolean); } catch { return; } // the site blocks gamepads (Permissions-Policy): stay off
+      try { pads = [...(navigator.getGamepads() || [])].filter((g) => g?.mapping === 'standard'); } catch { return; } // the site blocks gamepads (Permissions-Policy): stay off
+      if (pads.length) padRaf = requestAnimationFrame(padLoop); // first, so an error in the script's onToggle can't end the loop
       if (pads.some((g) => g.buttons.some((b) => b.pressed))) setPad(true);
       else if (!pads.length) setPad(false); // unplugged
       for (const g of pads) for (const k in PAD) {
         const id = g.index + ':' + k, down = !!g.buttons[k]?.pressed;
-        if (down && !padDown[id]) PAD[k]();
+        const was = padDown[id];
         padDown[id] = down;
+        if (down && !was) PAD[k]();
       }
       let held = '';
       for (const g of pads) { // held: repeats after 400 ms, then every 90 ms
@@ -868,11 +882,10 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         held ||= d;
         if (d && was?.d === d && now < was.next) continue;
         padDown[id] = d ? { d, next: now + (was?.d === d ? 90 : 400) } : null;
-        if (d && isOpen && aimed()) { setPad(true); padMove(d); }
+        if (d && isOpen && padAimed()) { setPad(true); padMove(d); }
       }
       if (slid && held !== 'left' && held !== 'right') { const r = slid; slid = null; r.dispatchEvent(new Event('change')); }
       padRestore();
-      if (pads.length) padRaf = requestAnimationFrame(padLoop);
     };
     const padStart = () => { if (!padRaf) padRaf = requestAnimationFrame(padLoop); };
     if (o.gamepad !== false && navigator.getGamepads) { host.dataset.pad = ''; root.addEventListener('gamepadconnected', padStart); padStart(); } // data-pad: older copies have no pad support, so View skips them
@@ -923,7 +936,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       confirm: (msg) => new Promise((resolve) => { // an in-page yes/no dialog that doesn't block the page like window.confirm
         const done = (v) => { m.remove(); resolve(v); };
         const yes = h('button', { type: 'button', class: 'mini danger', onclick: () => done(true) }, 'OK');
-        const m = h('div', { class: 'modal', onclick: (e) => e.target === m && done(false), onkeydown: (e) => { if (e.key === 'Escape') done(false); } },
+        const m = h('div', { class: 'modal', onclick: (e) => e.target === m && done(false) },
           h('div', { class: 'box', role: 'alertdialog', 'aria-label': msg }, h('p', {}, msg),
             h('div', { class: 'acts' }, h('button', { type: 'button', class: 'mini', onclick: () => done(false) }, 'Cancel'), yes)));
         sh.append(m); yes.focus();
