@@ -408,6 +408,26 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   const keys = (o) => { const u = DrawerUI.create({ title: 'Hint', hotkey: 'F8', sections: many(2), ...o }), k = [...u.host.shadowRoot.querySelectorAll('.hints kbd')].map((e) => e.textContent).join(); u.destroy(); return k; };
   ok('button hints name the keys that work, and hints: false hides them', keys({}) === 'Q,E,Esc,F8' && keys({ tabKeys: false }) === 'Esc,F8' && keys({ hints: false }) === '');
 }
+{ // gamepad navigation, with a fake pad
+  const pad = { index: 0, mapping: 'standard', axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+  Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true });
+  const raf = window.requestAnimationFrame, caf = window.cancelAnimationFrame; // headless stops drawing frames: a timer stands in
+  window.requestAnimationFrame = (f) => setTimeout(f, 16); window.cancelAnimationFrame = clearTimeout;
+  const press = async (i) => { pad.buttons[i].pressed = true; await tick(60); pad.buttons[i].pressed = false; await tick(60); };
+  const st = { a: false, n: 5, m: 'x' }, u = DrawerUI.create({ title: 'Pad', open: true, state: st, items: [{ type: 'toggle', key: 'a', label: 'A' }, { type: 'slider', key: 'n', label: 'N', min: 0, max: 10 }, { type: 'select', key: 'm', label: 'M', options: ['x', 'y'] }] });
+  await press(13); await press(0);
+  ok('gamepad: down lands on the first control, A flips it once and stays on it', st.a === true && u.host.shadowRoot.activeElement?.type === 'checkbox');
+  await press(13); await press(15); ok('gamepad: down moves on, right raises the slider', st.n === 6);
+  await press(13); await press(0); ok('gamepad: A picks the next dropdown option', st.m === 'y');
+  await press(1); ok('gamepad: B closes', !u.isOpen());
+  u.destroy();
+  const sl = {}, v = DrawerUI.create({ title: 'PadLay', open: true, layout: true, pages: true, state: sl, sections: many(2) }), sh = () => v.host.shadowRoot;
+  await press(5); await press(5); ok('gamepad: RB goes to the next tab and lands on its first control', sh().querySelector('.tab.on').dataset.id === '_layout' && sh().activeElement?.tagName === 'SELECT');
+  pad.buttons[0].pressed = true; await tick(300);
+  ok('gamepad: a layout change keeps the place, and holding A changes it only once', sl.uiMode === 'float' && sh().querySelector('.drawer.float') && sh().activeElement?.tagName === 'SELECT');
+  pad.buttons[0].pressed = false; await tick(60);
+  v.destroy(); delete navigator.getGamepads; window.requestAnimationFrame = raf; window.cancelAnimationFrame = caf;
+}
 { // layout: true
   localStorage.removeItem('drawer-ui-test20');
   const st = {}, u = DrawerUI.create({ title: 'Lay', layout: true, logs: true, settings: true, storageKey: 'drawer-ui-test20', state: st, open: true, sections: many(2) });

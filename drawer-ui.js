@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.2.0';
+  const VERSION = '2.3.0';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten, --ov the "r,g,b" of the few remaining overlays.
@@ -178,6 +178,9 @@ option{background:var(--opt);color:var(--fg)}
 @keyframes bar{to{transform:scaleX(0)}}
 @keyframes tin{from{opacity:0;transform:translateY(6px)}}
 :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+:host([data-onpad]) :focus{outline:2px solid var(--ring);outline-offset:2px}
+:host([data-onpad]) summary:focus{outline-offset:-2px}
+.cols .row,.cols .pad{scroll-margin-top:40px}
 summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
 .handle{position:fixed;top:calc(12px + var(--n,0) * 42px);right:12px;z-index:2147483647;padding:7px 12px;border-radius:var(--r);border:1px solid var(--bd);background:var(--card);color:var(--fg);font:700 11px var(--font);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;touch-action:none;transition:opacity .2s,transform .2s,background .12s,border-color .12s}
 .handle:hover{background:var(--hi);border-color:var(--accent,#1a9fff)}
@@ -368,12 +371,14 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const hints = o.hints === false ? null : h('div', { class: 'hints', 'aria-hidden': 'true' });
     if (hints) drawer.append(hints);
     let onPad = false; // the last input came from a gamepad: the hints name its buttons
-    const setPad = (v) => { if (v !== onPad) { onPad = v; drawHints(); } };
+    let padAt = null; // { el, r, i }: the control the gamepad is on, its region (header, tabs, body) and place in it, to find it again after a redraw
+    const setPad = (v) => { if (!v) padAt = null; if (v !== onPad) { onPad = v; host.toggleAttribute('data-onpad', v); drawHints(); } };
     // aim: binds a floating window only takes while the user is at it (dimmed otherwise, see aimed())
     function drawHints() {
       if (!hints) return;
       const hk = hot(), hint = (keys, text, aim) => h('span', { class: 'hint' + (aim ? ' aim' : '') }, keys.map((k) => h('kbd', {}, k)), text);
       hints.replaceChildren(...[
+        onPad && hint(['D-pad'], 'Move', true), onPad && hint(['A'], 'Select', true),
         (onPad || o.tabKeys !== false) && tabs.children.length > 1 && hint(onPad ? ['LB', 'RB'] : ['Q', 'E'], 'Switch tab', true),
         hint([onPad ? 'B' : 'Esc'], 'Close', true),
         onPad ? hint(['View'], 'Open / close') : hk && hint([hotLabel(hk)], 'Open / close'),
@@ -490,7 +495,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (destroyed) return;
       const kept = [...toasts.children], snap = { values: values(), sections: open, page, open: isOpen, ...win };
       api.destroy();
-      create({ ...o0, state, _api: api, _saved: snap, _defaults: defaults, _logs: logs });
+      create({ ...o0, state, _api: api, _saved: snap, _defaults: defaults, _logs: logs, _padAt: padAt, _padDown: padDown });
       api.host.shadowRoot.querySelector('.toasts').append(...kept);
     }); };
     // Greyed out: an item with disabled: true or (state) => boolean is dimmed and can't be used (inert) while it's true.
@@ -500,7 +505,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const paint = (r) => r.style.setProperty('--p', `${((r.value - r.min) / (r.max - r.min || 1)) * 100}%`);
     const fmt = (it, v) => (it.format ? it.format(v) : String(v));
     const tip = (it) => (it.info ? h('span', { class: 'i', title: it.info }, ' ⓘ') : null);
-    const blur = (e) => e.target.blur(); // hand the keyboard back to the page (games) after a click on a switch or a pick from a list
+    const blur = (e) => { if (!onPad) e.target.blur(); }; // (a gamepad needs the focus to stay) hand the keyboard back to the page (games) after a click on a switch or a pick from a list
     let recording = null; // { it, b } while a hotkey button waits for a key combination
     const stopRecording = (b) => { const r = recording; if (r && (!b || r.b === b)) { recording = null; showKey(r.it, r.b); } };
     const showKey = (it, b) => { const rec = recording?.b === b; b.textContent = rec ? 'Press keys…' : state[it.key] ? keyLabel(state[it.key]) : 'None'; b.classList.toggle('rec', rec); };
@@ -719,7 +724,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     function show(v) {
       if (destroyed) return;
       isOpen = v; save();
-      if (!v) stopRecording();
+      if (!v) { stopRecording(); padAt = null; }
       if (v) front(host);
       if (!host.isConnected) document.documentElement.append(host); // the page may have replaced <body>
       drawer.classList.toggle('open', v); dim.classList.toggle('on', v && !float); handle.classList.toggle('hide', v);
@@ -764,19 +769,86 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (!used && isOpen && aimed() && o.tabKeys !== false && (c === 'KeyQ' || c === 'KeyE')) { e.preventDefault(); e.stopPropagation(); stepTab(c === 'KeyE' ? 1 : -1); } // Q / E: previous / next tab
     };
     // A floating window can stay open over a game: Q / E and the pad's LB / RB / B are for it only while the mouse is over it or it has focus
-    const aimed = () => !float || win.full || drawer.matches(':hover') || !!sh.activeElement;
+    const aimed = () => !float || win.full || drawer.matches(':hover') || !!sh.activeElement || !!padAt;
     // previous/next tab; with several panes on screen, from the first (back) or last (forward) of them
     function stepTab(d) {
       const b = [...tabs.children], on = b.map((x, i) => (x.classList.contains('on') ? i : -1)).filter((i) => i >= 0);
       if (b.length < 2) return;
       const i = !on.length ? (d > 0 ? 0 : b.length - 1) : d > 0 ? (Math.max(...on) + 1) % b.length : (Math.min(...on) - 1 + b.length) % b.length;
+      const id = b[i].dataset.id;
       b[i].click();
+      return id;
     }
     // Gamepad (standard layout): LB / RB previous / next tab and B closes while open, View/Back opens and closes.
     // Pads have no events for buttons, so poll once a frame, and only while one is connected.
     // View opens only the first panel on the page that has pad support: every script's copy sees the same press.
-    const PAD = { 4: () => isOpen && aimed() && stepTab(-1), 5: () => isOpen && aimed() && stepTab(1), 1: () => isOpen && aimed() && api.close(), 8: () => (isOpen ? api.close() : document.querySelector('[data-drawer-ui][data-pad]') === host && api.open()) };
-    const padDown = {};
+    const modal = () => sh.querySelector('.modal');
+    const padTab = (d) => {
+      if (!isOpen || !aimed() || modal()) return;
+      const id = stepTab(d);
+      if (id) padFocus(navs().find((e) => body.contains(e) && e.closest('.card')?.dataset.id === id), false); // the tab click scrolls by itself
+    };
+    const padBack = () => {
+      if (!isOpen || !aimed()) return;
+      if (modal()) modal().querySelector('.mini').click(); // Cancel
+      else if (recording) stopRecording();
+      else api.close();
+    };
+    const PAD = { 0: () => isOpen && aimed() && padPress(), 1: padBack, 4: () => padTab(-1), 5: () => padTab(1),
+      8: () => { if (isOpen) api.close(); else if (document.querySelector('[data-drawer-ui][data-pad]') === host) { api.open(); padFocus(padFirst()); } } };
+    // What the pad can stand on. Not text boxes (nothing to type with) or color swatches (browsers only open the picker for a real click).
+    const navs = () => [...(modal() || drawer).querySelectorAll('button,summary,select,input')].filter((e) => !e.disabled && !/^(text|number|search|color|file)$/.test(e.type) && !e.closest('[inert]') && e.getClientRects().length && (e.checkVisibility?.() ?? true));
+    const padFirst = () => { const n = navs(); return n.find((e) => body.contains(e)) || n[0]; };
+    const regions = [head, tabs, body], regionOf = (e) => regions.findIndex((r) => r.contains(e));
+    function padFocus(e, scroll = true) {
+      if (!e) return;
+      e.focus({ preventScroll: true });
+      if (scroll) (e.closest('.row,.pad') || e).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const r = regionOf(e);
+      if (r >= 0) padAt = { el: e, r, i: navs().filter((x) => regions[r].contains(x)).indexOf(e) }; // a dialog's buttons are in no region: keep the place under it
+    }
+    // The focused control was redrawn, removed or disabled: go back to it, or to the one in its place
+    function padRestore() {
+      if (!onPad || !isOpen || !padAt || sh.activeElement || document.activeElement !== document.body) return;
+      if (modal()) return padFocus(navs()[0]);
+      if (padAt.el.isConnected && padAt.el.disabled) return; // a button still busy: wait, so the next press can't hit its neighbor
+      const n = navs(), at = n.filter((x) => regions[padAt.r].contains(x));
+      padFocus(n.includes(padAt.el) ? padAt.el : at[Math.min(padAt.i, at.length - 1)] || padFirst());
+    }
+    let slid = null; // a slider being moved; 'change' is sent when the direction is let go, like a mouse drag
+    function padMove(d) { // 'up' | 'down' | 'left' | 'right'
+      const cur = sh.activeElement, n = navs(), v = d === 'up' || d === 'down', fwd = d === 'down' || d === 'right';
+      if (!n.includes(cur)) return padFocus(padFirst());
+      if (!v && cur.type === 'range') { if (fwd) cur.stepUp(); else cur.stepDown(); slid = cur; cur.dispatchEvent(new Event('input')); return; }
+      if (!v && cur.tagName === 'SELECT') return padPick(cur, fwd ? 1 : -1);
+      const box = (e) => { const r = e.getBoundingClientRect(); return v ? [r.top, r.bottom, r.left, r.right] : [r.left, r.right, r.top, r.bottom]; };
+      const [a, b, lo, hi] = box(cur), reg = regionOf(cur);
+      const best = (list) => list.map((e) => { // nearest in that direction; being off to the side counts double
+        const [a2, b2, lo2, hi2] = box(e), gap = fwd ? a2 - b : a - b2;
+        return { e, gap, score: gap + 2 * Math.max(0, lo2 - hi, lo - hi2) };
+      }).filter((x) => x.e !== cur && x.gap >= -2).sort((x, y) => x.score - y.score)[0]?.e;
+      const sideBar = tabPos === 'left' || tabPos === 'right';
+      // the same region first (scrolled-away rows overlap the header on paper); up/down never jumps into a side tab bar
+      padFocus(best(n.filter((e) => regionOf(e) === reg)) || best(n.filter((e) => regionOf(e) !== reg && !(v && sideBar && tabs.contains(e)))));
+    }
+    function padPick(sel, d) { // next/previous option, wrapping around
+      if (!sel.options.length) return;
+      sel.selectedIndex = (sel.selectedIndex + d + sel.options.length) % sel.options.length;
+      sel.dispatchEvent(new Event('change'));
+    }
+    function padPress() {
+      const cur = sh.activeElement;
+      if (!navs().includes(cur)) return padFocus(padFirst());
+      padFocus(cur, false); // reached with the mouse or keyboard: remember it too
+      if (cur.tagName === 'SELECT') padPick(cur, 1); else if (cur.type !== 'range') cur.click();
+    }
+    const padDir = (g) => { // D-pad, else the left stick
+      if (g.mapping !== 'standard') return '';
+      const p = ['up', 'down', 'left', 'right'].find((_, i) => g.buttons[12 + i]?.pressed);
+      const [x = 0, y = 0] = g.axes;
+      return p || (Math.max(Math.abs(x), Math.abs(y)) < 0.5 ? '' : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up');
+    };
+    const padDown = o._padDown || {}; // a layout rebuild passes it on, so a button still held isn't a new press
     let padRaf = 0;
     const padLoop = () => {
       padRaf = 0;
@@ -790,11 +862,23 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         if (down && !padDown[id]) PAD[k]();
         padDown[id] = down;
       }
+      let held = '';
+      for (const g of pads) { // held: repeats after 400 ms, then every 90 ms
+        const id = g.index + ':dir', d = padDir(g), was = padDown[id], now = performance.now();
+        held ||= d;
+        if (d && was?.d === d && now < was.next) continue;
+        padDown[id] = d ? { d, next: now + (was?.d === d ? 90 : 400) } : null;
+        if (d && isOpen && aimed()) { setPad(true); padMove(d); }
+      }
+      if (slid && held !== 'left' && held !== 'right') { const r = slid; slid = null; r.dispatchEvent(new Event('change')); }
+      padRestore();
       if (pads.length) padRaf = requestAnimationFrame(padLoop);
     };
     const padStart = () => { if (!padRaf) padRaf = requestAnimationFrame(padLoop); };
     if (o.gamepad !== false && navigator.getGamepads) { host.dataset.pad = ''; root.addEventListener('gamepadconnected', padStart); padStart(); } // data-pad: older copies have no pad support, so View skips them
     root.addEventListener('keydown', onKey, true);
+    const onMouse = () => setPad(false); // the mouse took over: stop holding the focus
+    root.addEventListener('pointerdown', onMouse, true);
     // SPA resilience: if the page wipes <html>'s children, put the panel back
     const keep = new MutationObserver(() => { if (!destroyed && !host.isConnected) document.documentElement.append(host); });
     keep.observe(document.documentElement, { childList: true });
@@ -848,7 +932,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       resetPosition: () => { win.pos = win.hpos = null; win.size = {}; win.full = false; save(); layout(); render(); },
       destroy: () => {
         destroyed = true; keep.disconnect(); ro?.disconnect(); clearInterval(urlTimer);
-        root.removeEventListener('keydown', onKey, true); root.removeEventListener('resize', onResize);
+        root.removeEventListener('keydown', onKey, true); root.removeEventListener('pointerdown', onMouse, true); root.removeEventListener('resize', onResize);
         root.removeEventListener('gamepadconnected', padStart); cancelAnimationFrame(padRaf);
         if (typeof GM_unregisterMenuCommand === 'function') menuIds.forEach((id) => GM_unregisterMenuCommand(id));
         host.remove();
@@ -858,6 +942,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     document.documentElement.append(host);
     layout();
     show(isOpen);
+    if (o._padAt) { setPad(true); padAt = o._padAt; padRestore(); } // rebuilt from the Layout tab with a gamepad
     return api;
   }
 
