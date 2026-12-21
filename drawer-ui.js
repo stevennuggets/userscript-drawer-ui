@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.3.2';
+  const VERSION = '2.3.3';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten.
@@ -179,7 +179,7 @@ option{background:var(--opt);color:var(--fg)}
 @keyframes tin{from{opacity:0;transform:translateY(6px)}}
 :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 :host([data-onpad]) :focus{outline:2px solid var(--ring);outline-offset:2px}
-:host([data-onpad]) summary:focus{outline-offset:-2px}
+:host([data-onpad]) summary:focus,:host([data-onpad]) .log:focus,.log:focus-visible{outline-offset:-2px}
 .cols .row,.cols .pad{scroll-margin-top:40px}
 summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
 .handle{position:fixed;top:calc(12px + var(--n,0) * 42px);right:12px;z-index:2147483647;padding:7px 12px;border-radius:var(--r);border:1px solid var(--bd);background:var(--card);color:var(--fg);font:700 11px var(--font);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;touch-action:none;transition:opacity .2s,transform .2s,background .12s,border-color .12s}
@@ -621,7 +621,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       }
       if (it.type === 'text') return h('div', { class: 'pad muted' }, typeof it.text === 'function' ? it.text(state) : it.text);
       if (it.type === 'log') {
-        const list = h('div', { class: 'log', role: 'log' }, logs.filter(logMatch).map(logRow));
+        const list = h('div', { class: 'log', role: 'log', 'aria-label': 'Logs', tabindex: 0 }, logs.filter(logMatch).map(logRow));
         logList = list;
         requestAnimationFrame(() => (list.scrollTop = list.scrollHeight));
         return [h('div', { class: 'pad logbar' },
@@ -810,7 +810,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const PAD = { 0: () => isOpen && padAimed() && padPress(), 1: padBack, 4: () => padTab(-1), 5: () => padTab(1),
       8: () => { if (isOpen) api.close(); else if (document.querySelector('[data-drawer-ui][data-pad]') === host) { api.open(); padFocus(padFirst()); } } };
     // What the pad can stand on. Not text boxes (nothing to type with) or color swatches (browsers only open the picker for a real click).
-    const navs = () => [...(modal() || drawer).querySelectorAll('button,summary,select,input')].filter((e) => !e.disabled && !/^(text|number|search|color|file)$/.test(e.type) && !e.closest('[inert]') && e.getClientRects().length && (e.checkVisibility?.() ?? true));
+    const navs = () => [...(modal() || drawer).querySelectorAll('button,summary,select,input,.log')].filter((e) => !e.disabled && !/^(text|number|search|color|file)$/.test(e.type) && !e.closest('[inert]') && e.getClientRects().length && (e.checkVisibility?.() ?? true));
     const padFirst = () => { const n = navs(); return n.find((e) => body.contains(e)) || n[0]; };
     const regions = [head, tabs, body], regionOf = (e) => regions.findIndex((r) => r.contains(e));
     function padFocus(e, scroll = true) {
@@ -834,6 +834,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (!n.includes(cur)) return padFocus(padFirst());
       if (!v && cur.type === 'range') { if (fwd) cur.stepUp(); else cur.stepDown(); slid = cur; cur.dispatchEvent(new Event('input')); return; }
       if (!v && cur.tagName === 'SELECT') return padPick(cur, fwd ? 1 : -1);
+      if (v && cur === logList && (fwd ? cur.scrollHeight - cur.clientHeight - cur.scrollTop > 1 : cur.scrollTop > 0)) { cur.scrollTop += cur.clientHeight * (fwd ? 0.4 : -0.4); return; } // at its end, move on
       const box = (e) => { const r = e.getBoundingClientRect(); return v ? [r.top, r.bottom, r.left, r.right] : [r.left, r.right, r.top, r.bottom]; };
       const [a, b, lo, hi] = box(cur), reg = regionOf(cur);
       const best = (list) => list.map((e) => { // nearest in that direction; being off to the side counts double

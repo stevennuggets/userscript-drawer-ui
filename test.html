@@ -449,6 +449,12 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   ok('gamepad: a layout change keeps the place, and holding A changes it only once', sl.uiMode === 'float' && sh().querySelector('.drawer.float') && sh().activeElement?.tagName === 'SELECT');
   pad.buttons[0].pressed = false; await tick(60);
   v.destroy();
+  const g = DrawerUI.create({ title: 'PadLog', open: true, pages: true, logs: true, items: [], sections: [] }), at = () => g.host.shadowRoot.activeElement;
+  for (let i = 0; i < 200; i++) g.log('line ' + i);
+  const lg = g.host.shadowRoot.querySelector('.log'); lg.scrollTop = 0;
+  await press(13); const first = at()?.textContent; await press(13); await press(13); const down = lg.scrollTop, on = at() === lg; await press(12);
+  ok('gamepad: lands on Copy, then up / down scrolls a long log', first === 'Copy' && on && down > 0 && lg.scrollTop < down);
+  lg.scrollTop = 0; await press(12); ok('gamepad: up at the top of the log goes back to the buttons', at()?.tagName === 'BUTTON'); g.destroy();
   let boom = true; const w = DrawerUI.create({ title: 'PadErr', open: true, items: [], onToggle: (is) => { if (!is && boom) { boom = false; throw new Error('test: onToggle fails once'); } } });
   await press(1); w.open(); await press(1); ok('gamepad: an error in onToggle does not stop it', !boom && !w.isOpen()); w.destroy();
   delete navigator.getGamepads; window.requestAnimationFrame = raf; window.cancelAnimationFrame = caf;
