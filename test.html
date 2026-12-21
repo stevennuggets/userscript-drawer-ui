@@ -467,6 +467,15 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   for (let i = 0; i < 3; i++) await press(13);
   await press(14); const onR = name(); await press(0); await tick(60);
   ok('gamepad: Remove in the editor removes the palette color', onR === 'Remove' && cs.p.join() === '#ff0000'); k.destroy();
+  const fs = {}, fl = DrawerUI.create({ title: 'PadFill', open: true, pages: true, state: fs, settings: true, padFocus: 'fill', padTabs: false, sections: [{ id: 'a', title: 'A', items: [{ type: 'toggle', key: 't', label: 'T' }, { type: 'button', label: 'Go' }] }] });
+  const fx = fl.host.shadowRoot, bg = (e) => { fx.getAnimations().forEach((a) => a.finish()); return getComputedStyle(e).backgroundColor; }, blue = 'rgb(26, 159, 255)';
+  await press(13); const row = fx.activeElement.closest('.row'), anim = getComputedStyle(row).animationName, rowBg = bg(row);
+  await press(13); const btn = fx.activeElement;
+  ok('padFocus fill: a switch\'s row and a button turn blue, with the fade', anim === 'fill' && rowBg === blue && btn.textContent === 'Go' && bg(btn) === blue && bg(row) !== blue);
+  let onTab = false; for (let i = 0; i < 4; i++) { await press(12); onTab ||= !!fx.activeElement.closest('.tabs'); }
+  const top = !!fx.activeElement.closest('.head'); fl.importSettings({ uiPadTabs: true, uiPadFocus: 'ring' });
+  await press(13); ok('padTabs: false skips the tab bar, and Settings turns it back on', !onTab && top && !!fx.activeElement.closest('.tabs'));
+  ok('padFocus ring: a white outline', fl.host.dataset.onpad === 'ring' && bg(fx.activeElement) !== blue && getComputedStyle(fx.activeElement).outlineColor === 'rgb(255, 255, 255)'); fl.destroy();
   let boom = true; const w = DrawerUI.create({ title: 'PadErr', open: true, items: [], onToggle: (is) => { if (!is && boom) { boom = false; throw new Error('test: onToggle fails once'); } } });
   await press(1); w.open(); await press(1); ok('gamepad: an error in onToggle does not stop it', !boom && !w.isOpen()); w.destroy();
   delete navigator.getGamepads; window.requestAnimationFrame = raf; window.cancelAnimationFrame = caf;

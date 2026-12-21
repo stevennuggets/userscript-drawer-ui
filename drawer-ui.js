@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.4.0';
+  const VERSION = '2.5.0';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten.
@@ -176,6 +176,7 @@ option{background:var(--opt);color:var(--fg)}
 .acts{display:flex;justify-content:flex-end;gap:8px}
 .pick{display:grid;gap:10px;margin-bottom:16px}
 .pick+.acts{flex-direction:row-reverse;justify-content:flex-start}
+.pick label{padding:4px 8px;border-radius:var(--r)}
 .shade{height:40px;border:1px solid var(--bd);border-radius:var(--r)}
 .hue::-webkit-slider-runnable-track{background:linear-gradient(to right,red,#ff0,lime,aqua,blue,#f0f,red)!important}
 .hue::-moz-range-track{background:linear-gradient(to right,red,#ff0,lime,aqua,blue,#f0f,red)!important}
@@ -186,6 +187,20 @@ option{background:var(--opt);color:var(--fg)}
 :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 :host([data-onpad]) :focus{outline:2px solid var(--ring);outline-offset:2px}
 :host([data-onpad]) summary:focus{outline-offset:-2px}
+/* data-onpad=fill: the control itself, or a switch's, slider's or dropdown's whole row, in the accent color. Swatches, lit chips and the log keep the
+   ring, or you couldn't see their own color. --hl holds the accent, because rows turn --accent white for what sits on them. */
+:host([data-onpad=fill]){--hl:var(--accent,#1a9fff)}
+:host([data-onpad=fill]) :is(.btn,.chip:not([aria-pressed=true]),.key,.mini,.wbtn,.tab,summary):focus{outline:none;background:var(--hl);border-color:var(--hl);color:#fff;--mut:#fff}
+:host([data-onpad=fill]) :is(.row:has(>:is(.sw,select,input[type=range]):focus),.pick label:has(:focus)){background:var(--hl);color:#fff;--accent:#fff;--mut:#fff;--trk:rgba(0,0,0,.4)}
+:host([data-onpad=fill]) :is(.row:has(>:is(.sw,select,input[type=range]):focus),.pick label:has(:focus)) :is(.sw,select,input[type=range]):focus{outline:none}
+:host([data-onpad=fill]) :is(.row:has(>:is(.sw,select,input[type=range]):focus),.pick label:has(:focus)) .sw:checked::after{background:var(--hl)}
+:host([data-onpad=fill]) :is(.row:has(>:is(.sw,select,input[type=range]):focus),.pick label:has(:focus)) .chip[aria-pressed=true]{color:var(--hl)}
+@media (prefers-reduced-motion:no-preference){
+:host([data-onpad]) :focus{animation:ring .25s ease-out}
+:host([data-onpad=fill]) :is(.btn,.chip:not([aria-pressed=true]),.key,.mini,.wbtn,.tab,summary):focus,:host([data-onpad=fill]) :is(.row:has(>:is(.sw,select,input[type=range]):focus),.pick label:has(:focus)){animation:fill .25s ease-out}
+}
+@keyframes ring{from{outline-color:transparent}}
+@keyframes fill{from{background-color:#fff}}
 .cols .row,.cols .pad{scroll-margin-top:40px}
 summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
 .handle{position:fixed;top:calc(12px + var(--n,0) * 42px);right:12px;z-index:2147483647;padding:7px 12px;border-radius:var(--r);border:1px solid var(--bd);background:var(--card);color:var(--fg);font:700 11px var(--font);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;touch-action:none;transition:opacity .2s,transform .2s,background .12s,border-color .12s}
@@ -311,6 +326,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     if (o.logs) builtin.push({ id: '_logs', icon: '📜', title: 'Logs', items: [{ type: 'log', label: 'Logs' }] });
     if (o.settings) {
       state.uiTheme ??= o.theme || 'dark'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35; state.uiAccent ??= o.accent || '#1a9fff'; state.uiScale ??= o.scale || 100; state.uiRadius ??= o.radius ?? 2;
+      if (o.gamepad !== false) { state.uiPadFocus ??= o.padFocus === 'fill' ? 'fill' : 'ring'; state.uiPadTabs ??= o.padTabs !== false; }
       builtin.push({ id: '_settings', icon: '🛠️', title: 'Settings', items: [
         { type: 'select', key: 'uiTheme', label: 'Theme', options: [['dark', 'Dark'], ['light', 'Light'], ['midnight', 'Midnight (OLED)'], ['system', 'Follow system']] },
         { type: 'slider', key: 'uiScale', label: 'Size (DPI scale, %)', min: 50, max: 200, step: 5, input: true, live: false, presets: [100, 125, 150], format: (v) => `${v}%`, disabled: !zoomOK,
@@ -319,6 +335,10 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         { type: 'slider', key: 'uiRadius', label: 'Corner radius (px)', min: 0, max: 12, step: 1, input: true, presets: [0, 2, 6], info: '0 is square; the window, cards and controls round together' },
         { type: 'hotkey', key: 'uiHotkey', label: 'Open / close panel' },
         ...(float ? [{ type: 'slider', key: 'uiOpacity', label: 'Faded opacity (◐)', min: 10, max: 100, step: 5, input: true }] : []),
+        ...(o.gamepad !== false ? [
+          { type: 'select', key: 'uiPadFocus', label: 'Gamepad highlight', options: [['ring', 'White outline'], ['fill', 'Filled with the accent color']] },
+          { type: 'toggle', key: 'uiPadTabs', label: 'Gamepad can move onto the tabs', info: 'Off: the D-pad and stick skip the tab bar. LB / RB always switch tabs.' },
+        ] : []),
         { type: 'button', label: 'Export settings (.json)', onClick: () => exportJson() },
         { type: 'button', label: 'Copy settings to clipboard', onClick: () => copyText(JSON.stringify({ values: values() }, null, 2)) },
         { type: 'button', label: 'Import settings (.json)…', onClick: () => importJson() },
@@ -400,7 +420,8 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     if (hints) drawer.append(hints);
     let onPad = false; // the last input came from a gamepad: the hints name its buttons
     let padAt = null; // { el, r, i }: the control the gamepad is on, its region (header, tabs, body) and place in it, to find it again after a redraw
-    const setPad = (v) => { if (!v) padAt = null; if (v !== onPad) { onPad = v; host.toggleAttribute('data-onpad', v); drawHints(); } };
+    const setPad = (v) => { if (!v) padAt = null; if (v !== onPad) { onPad = v; markPad(); drawHints(); } };
+    const markPad = () => { if (onPad) host.dataset.onpad = (o.settings ? state.uiPadFocus : o.padFocus) === 'fill' ? 'fill' : 'ring'; else delete host.dataset.onpad; }; // how the control the pad is on looks
     // aim: binds a floating window only takes while the user is at it (dimmed otherwise, see aimed() and padAimed())
     function drawHints() {
       if (!hints) return;
@@ -456,7 +477,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (accent) host.style.setProperty('--accent', accent);
       const rad = o.settings ? state.uiRadius : o.radius; // corners: controls get this, cards 1.5x, the window 2x
       if (Number.isFinite(rad)) host.style.setProperty('--r', clamp(rad, 0, 12) + 'px');
-      drawHints();
+      drawHints(); markPad();
       drawer.classList.toggle('full', win.full); drawer.classList.toggle('cols', cols());
       fullBtn.classList.toggle('on', win.full); fullBtn.setAttribute('aria-pressed', String(win.full));
       fullBtn.title = fullBtn.ariaLabel = win.full ? 'Exit fullscreen' : 'Fullscreen';
@@ -847,7 +868,8 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const PAD = { 0: () => isOpen && padAimed() && padPress(), 1: padBack, 4: () => padTab(-1), 5: () => padTab(1),
       8: () => { if (isOpen) api.close(); else if (document.querySelector('[data-drawer-ui][data-pad]') === host) { api.open(); padFocus(padFirst()); } } };
     // What the pad can stand on. Not text boxes (nothing to type with) or a palette's small × (Remove is in the color editor).
-    const navs = () => [...(modal() || drawer).querySelectorAll('button,summary,select,input,.log')].filter((e) => !e.disabled && !/^(text|number|search|file)$/.test(e.type) && !e.matches('.x') && !e.closest('[inert]') && e.getClientRects().length && (e.checkVisibility?.() ?? true));
+    const padTabs = () => (o.settings ? state.uiPadTabs : o.padTabs) !== false;
+    const navs = () => [...(modal() || drawer).querySelectorAll('button,summary,select,input,.log')].filter((e) => !e.disabled && !/^(text|number|search|file)$/.test(e.type) && !e.matches('.x') && (padTabs() || !tabs.contains(e)) && !e.closest('[inert]') && e.getClientRects().length && (e.checkVisibility?.() ?? true));
     const padFirst = () => { const n = navs(); return n.find((e) => body.contains(e)) || n[0]; };
     const regions = [head, tabs, body], regionOf = (e) => regions.findIndex((r) => r.contains(e));
     function padFocus(e, scroll = true) {
