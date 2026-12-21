@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         drawer-ui example
 // @namespace    local.drawer-ui-example
-// @version      2.12
+// @version      2.13
 // @downloadURL  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/example.user.js
 // @updateURL    https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/example.user.js
 // @description  Shows every drawer-ui feature in a floating window. Press ` to open.
 // @match        https://example.com/*
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.12.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.13.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
