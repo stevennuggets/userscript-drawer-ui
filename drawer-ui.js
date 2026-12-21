@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.8.0';
+  const VERSION = '1.9.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -17,10 +17,19 @@
 .dim{position:fixed;inset:0;z-index:2147483645;background:rgba(6,8,12,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s ease}
 .dim.on{opacity:1;pointer-events:auto}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:var(--w,340px);max-width:calc(100vw / var(--z,1));z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;border-left:1px solid rgba(var(--ov),.08);box-shadow:-12px 0 32px rgba(0,0,0,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateX(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s}
+.drawer.e-left{right:auto;left:0;border-left:0;border-right:1px solid rgba(var(--ov),.08);box-shadow:12px 0 32px rgba(0,0,0,.45);transform:translateX(-100%)}
+.drawer.e-top,.drawer.e-bottom{left:0;right:0;width:auto;max-width:none;height:var(--dh,360px);max-height:calc(100vh / var(--z,1));border-left:0}
+.drawer.e-top{bottom:auto;border-bottom:1px solid rgba(var(--ov),.08);box-shadow:0 12px 32px rgba(0,0,0,.45);transform:translateY(-100%)}
+.drawer.e-bottom{top:auto;border-top:1px solid rgba(var(--ov),.08);box-shadow:0 -12px 32px rgba(0,0,0,.45);transform:translateY(100%)}
 .drawer.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .grip{position:absolute;left:-4px;top:0;bottom:0;width:8px;z-index:1;cursor:ew-resize;touch-action:none;outline:none}
 .grip::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:var(--accent,#1a9fff);opacity:0;transition:opacity .15s}
 .grip:hover::after,.grip:focus-visible::after,.grip.drag::after{opacity:1}
+.e-left .grip{left:auto;right:-4px}
+.e-top .grip,.e-bottom .grip{left:0;right:0;width:auto;height:8px;cursor:ns-resize}
+.e-top .grip{top:auto;bottom:-4px}
+.e-bottom .grip{top:-4px;bottom:auto}
+.e-top .grip::after,.e-bottom .grip::after{left:0;right:0;top:3px;bottom:auto;width:auto;height:2px}
 .drawer.float{top:calc(56px + var(--n,0) * 36px);right:calc(var(--n,0) * 36px);bottom:auto;height:var(--h,480px);max-height:calc(100vh / var(--z,1) - 56px - var(--n,0) * 36px);min-width:240px;min-height:140px;border:1px solid rgba(var(--ov),.1);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.45);overflow:hidden;resize:both;transform:scale(.97);opacity:0;transition:transform .18s,opacity .18s,visibility 0s linear .18s}
 .drawer.float.open{transform:none;opacity:1;transition:transform .18s,opacity .18s}
 .float .head{cursor:move;touch-action:none}
@@ -46,10 +55,17 @@
 .tab:active{transform:scale(.94)}
 .tab.on{background:rgba(var(--ov),.12);box-shadow:inset 0 -2px 0 var(--accent,#1a9fff)}
 .main{flex:1;min-height:0;display:flex;flex-direction:column}
-.side .main{flex-direction:row}
-.side .tabs{flex-direction:column;padding:10px 6px;border-bottom:0;border-right:1px solid rgba(var(--ov),.06);overflow:auto}
-.side .tab{flex:none;width:40px}
-.side .tab.on{box-shadow:inset 2px 0 0 var(--accent,#1a9fff)}
+.t-left .main,.t-right .main{flex-direction:row}
+.t-right .main{flex-direction:row-reverse}
+.t-bottom .main{flex-direction:column-reverse}
+.t-left .tabs,.t-right .tabs{flex-direction:column;padding:10px 6px;border-bottom:0;overflow:hidden auto;scrollbar-width:none}
+.t-left .tabs{border-right:1px solid rgba(var(--ov),.06)}
+.t-right .tabs{border-left:1px solid rgba(var(--ov),.06)}
+.t-bottom .tabs{border-bottom:0;border-top:1px solid rgba(var(--ov),.06)}
+.t-left .tab,.t-right .tab{flex:none;width:40px}
+.t-left .tab.on{box-shadow:inset 2px 0 0 var(--accent,#1a9fff)}
+.t-right .tab.on{box-shadow:inset -2px 0 0 var(--accent,#1a9fff)}
+.t-bottom .tab.on{box-shadow:inset 0 2px 0 var(--accent,#1a9fff)}
 .body{flex:1;overflow:auto;padding:10px 10px 18px;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
 .empty{padding:24px;text-align:center;color:var(--mut)}
 .card{background:rgba(var(--ov),.035);border:1px solid rgba(var(--ov),.06);border-radius:10px;margin:0 0 8px;overflow:hidden}
@@ -118,6 +134,7 @@ option{background:var(--opt);color:var(--fg)}
 .log{max-height:50vh;min-height:60px;overflow:auto;padding:6px 14px 10px;font:12px/1.55 ui-monospace,Consolas,monospace;user-select:text;scrollbar-width:thin}
 .log div{white-space:pre-wrap;word-break:break-word}
 .log time{color:var(--mut)}
+.ver{padding:0 14px;font-size:11px;color:var(--mut);user-select:text}
 .lv{color:var(--c)}
 .toasts{position:fixed;right:16px;bottom:16px;z-index:2147483647;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
 .toast{pointer-events:auto;position:relative;overflow:hidden;max-width:320px;padding:10px 14px 12px;border-radius:10px;border:1px solid rgba(var(--ov),.1);border-left:3px solid var(--c);background:var(--bg);color:var(--fg);font:13.5px/1.35 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer;animation:tin .2s ease-out}
@@ -240,7 +257,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     }
     refresh();
     const okPos = (p) => (p && typeof p === 'object' ? p : null);
-    const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost, dw: Number.isFinite(saved?.dw) ? saved.dw : null }; // window, pill and drawer-width layout
+    const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost, dw: Number.isFinite(saved?.dw) ? saved.dw : null, dh: Number.isFinite(saved?.dh) ? saved.dh : null }; // window, pill and drawer width/height layout
     let page = saved?.page, isOpen = saved?.open ?? !!o.open, status = o.status || '', destroyed = false, query = '', dragged = 0;
     const values = () => ({ ...(saved?.values && typeof saved.values === 'object' ? saved.values : {}), ...Object.fromEntries(keys.map((k) => [k, state[k]])) });
     const save = () => { if (o.storageKey) storage.set(o.storageKey, { values: values(), sections: open, page, open: isOpen, ...win }); };
@@ -262,22 +279,29 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const head = h('div', { class: 'head' }, h('div', { class: 'title' }, h('span', { class: 'name' }, o.title), hintEl, minBtn, ghostBtn, wbtn('✕', 'Close', () => api.close())), statusEl);
     const q = h('input', { type: 'search', class: 'q', placeholder: 'Search…', 'aria-label': 'Search settings', oninput: () => { query = q.value.trim().toLowerCase(); body.scrollTop = 0; render(); } });
     const tabs = h('nav', { class: 'tabs', 'aria-label': 'Sections' }), body = h('div', { class: 'body' });
-    const drawer = h('div', { class: 'drawer' + (o.tabs === 'side' ? ' side' : '') + (float ? ' float' : ''), role: 'dialog', 'aria-label': o.title },
+    const tabPos = o.tabs === 'side' ? 'left' : ['bottom', 'left', 'right'].includes(o.tabs) ? o.tabs : 'top'; // 'side' is the old name for 'left'
+    const edge = ['left', 'top', 'bottom'].includes(o.edge) ? o.edge : 'right'; // which screen edge the slide-in drawer comes from
+    const drawer = h('div', { class: `drawer t-${tabPos}` + (float ? ' float' : ` e-${edge}`), role: 'dialog', 'aria-label': o.title },
       head, o.search && h('div', { class: 'search' }, q), h('div', { class: 'main' }, tabs, body));
     const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     if (o.width) drawer.style.setProperty('--w', typeof o.width === 'number' ? o.width + 'px' : o.width);
-    // Slide-in drawer: drag its left edge to resize it (arrow keys when focused, double-click for the default width)
+    // Slide-in drawer: drag its inner edge to resize it (arrow keys when focused, double-click for the default size).
+    // A left/right drawer's size is its width (win.dw), a top/bottom drawer's is its height (win.dh); CSS px.
     const zoom = () => (zoomOK ? clamp((o.settings ? state.uiScale : o.scale ?? 100) / 100, 0.5, 2) : 1);
-    const dwClamp = (w) => Math.round(clamp(w, 240, innerWidth / zoom())); // CSS px
-    const setDw = (w) => { win.dw = w == null ? null : dwClamp(w); save(); layout(); };
+    const across = edge === 'top' || edge === 'bottom', dsKey = across ? 'dh' : 'dw';
+    const dsClamp = (v) => Math.round(clamp(v, across ? 160 : 240, (across ? innerHeight : innerWidth) / zoom()));
+    const setDs = (v) => { win[dsKey] = v == null ? null : dsClamp(v); save(); layout(); };
+    const sizeOf = () => (across ? drawer.offsetHeight : drawer.offsetWidth);
     if (!float) {
-      const grip = h('div', { class: 'grip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize panel', title: 'Drag to resize, double-click to reset', tabindex: 0,
-        ondblclick: () => setDw(null),
-        onkeydown: (e) => { const d = { ArrowLeft: 20, ArrowRight: -20 }[e.key]; if (d) { e.preventDefault(); setDw(drawer.offsetWidth + d); } },
+      const grow = { right: 'ArrowLeft', left: 'ArrowRight', top: 'ArrowDown', bottom: 'ArrowUp' }[edge], shrink = { right: 'ArrowRight', left: 'ArrowLeft', top: 'ArrowUp', bottom: 'ArrowDown' }[edge];
+      const fromPointer = (ev) => ({ right: innerWidth - ev.clientX, left: ev.clientX, top: ev.clientY, bottom: innerHeight - ev.clientY })[edge] / zoom();
+      const grip = h('div', { class: 'grip', role: 'separator', 'aria-orientation': across ? 'horizontal' : 'vertical', 'aria-label': 'Resize panel', title: 'Drag to resize, double-click to reset', tabindex: 0,
+        ondblclick: () => setDs(null),
+        onkeydown: (e) => { const d = e.key === grow ? 20 : e.key === shrink ? -20 : 0; if (d) { e.preventDefault(); setDs(sizeOf() + d); } },
         onpointerdown: (e) => {
           if (e.button !== 0) return;
           e.preventDefault(); grip.classList.add('drag');
-          track(grip, e, (ev) => { drawer.style.width = dwClamp((innerWidth - ev.clientX) / zoom()) + 'px'; }, () => { grip.classList.remove('drag'); setDw(drawer.offsetWidth); });
+          track(grip, e, (ev) => { drawer.style[across ? 'height' : 'width'] = dsClamp(fromPointer(ev)) + 'px'; }, () => { grip.classList.remove('drag'); setDs(sizeOf()); });
         } });
       drawer.prepend(grip);
     }
@@ -303,7 +327,10 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         drawer.style.width = win.pos?.w ? win.pos.w + 'px' : '';
         drawer.style.height = win.pos?.h ? win.pos.h + 'px' : '';
         place(drawer, win.pos);
-      } else drawer.style.width = win.dw ? dwClamp(win.dw) + 'px' : '';
+      } else {
+        drawer.style.width = !across && win.dw ? dsClamp(win.dw) + 'px' : '';
+        drawer.style.height = across && win.dh ? dsClamp(win.dh) + 'px' : '';
+      }
       place(handle, win.hpos);
     }
     function track(grip, e, move, end) { // follow one pointer drag that started on grip until it is released
@@ -361,6 +388,9 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     let logList = null, logFilter = '';
     const stamp = (l) => l.t.toTimeString().slice(0, 8);
     const logText = (l) => `[${stamp(l)}] ${l.level.toUpperCase()} ${l.msg}`;
+    // GM_info needs no @grant; without a userscript manager (a plain page) only the library version is known
+    const script = typeof GM_info === 'object' ? GM_info?.script : null;
+    const versionLabel = (script?.name ? `${script.name}${script.version ? ' v' + script.version : ''} · ` : '') + `drawer-ui v${VERSION}`;
     const logMatch = (l) => !logFilter || logText(l).toLowerCase().includes(logFilter);
     const logRow = (l) => h('div', { class: l.level }, h('time', {}, stamp(l)), ' ', h('b', { class: 'lv' }, l.level.toUpperCase()), ' ', l.msg);
 
@@ -464,8 +494,8 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
             logFilter = e.target.value.toLowerCase(); list.replaceChildren(...logs.filter(logMatch).map(logRow));
           } }),
           h('button', { type: 'button', class: 'mini', onclick: () => api.clearLog() }, 'Clear'),
-          h('button', { type: 'button', class: 'mini', onclick: () => copyText(logs.map(logText).join('\n')).catch((err) => api.toast(`Copy failed: ${err.message}`, 'error')) }, 'Copy')),
-        list];
+          h('button', { type: 'button', class: 'mini', onclick: () => copyText([versionLabel, ...logs.map(logText)].join('\n')).catch((err) => api.toast(`Copy failed: ${err.message}`, 'error')) }, 'Copy')),
+        h('div', { class: 'ver' }, versionLabel), list];
       }
       throw new Error(`DrawerUI: unknown item type "${it.type}"`);
     }
@@ -500,7 +530,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     }
     function reset() {
       for (const k of keys) set(byKey[k], structuredClone(defaults[k]));
-      Object.assign(win, { pos: null, hpos: null, min: false, ghost: false, dw: null });
+      Object.assign(win, { pos: null, hpos: null, min: false, ghost: false, dw: null, dh: null });
       for (const s of secs()) open[s.id] = !!s.open;
       page = undefined; query = q.value = '';
       save(); layout(); render();
@@ -634,7 +664,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         sh.append(m); yes.focus();
       }),
       importSettings,
-      resetPosition: () => { win.pos = win.hpos = win.dw = null; save(); layout(); },
+      resetPosition: () => { win.pos = win.hpos = win.dw = win.dh = null; save(); layout(); },
       destroy: () => {
         destroyed = true; keep.disconnect(); ro?.disconnect(); clearInterval(urlTimer);
         root.removeEventListener('keydown', onKey, true); root.removeEventListener('resize', onResize);

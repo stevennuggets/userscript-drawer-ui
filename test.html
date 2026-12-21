@@ -59,7 +59,7 @@ localStorage.removeItem('drawer-ui-test3');
 const ui3 = DrawerUI.create({ title: 'P', pages: true, tabs: 'side', storageKey: 'drawer-ui-test3', sections: [
   { id: 'a', title: 'Alpha', items: [{ type: 'toggle', key: 'p', label: 'P' }] }, { id: 'b', title: 'Beta', items: [{ type: 'toggle', key: 'q', label: 'Q' }] }] });
 const sh3 = ui3.host.shadowRoot, ids3 = () => [...sh3.querySelectorAll('.body .card')].map((c) => c.dataset.id).join();
-ok('tabs: side puts the tab bar on the side', sh3.querySelector('.drawer').classList.contains('side'));
+ok('tabs: side (old name for left) puts the tab bar on the left', sh3.querySelector('.drawer').classList.contains('t-left'));
 ok('pages shows only the first section', ids3() === 'a' && sh3.querySelector('.tab.on')?.dataset.id === 'a');
 sh3.querySelector('.tab[data-id=b]').click();
 ok('pages: tab switches page and saves it', ids3() === 'b' && sh3.querySelector('.tab.on')?.dataset.id === 'b' && JSON.parse(localStorage.getItem('drawer-ui-test3')).page === 'b');
@@ -243,6 +243,46 @@ ui14.destroy();
 const ui15 = DrawerUI.create({ title: 'Z2', scale: 125, open: true, items: [{ type: 'toggle', key: 'y', label: 'Y' }] });
 ok('scale option without a Settings tab', ui15.host.style.zoom === '1.25');
 ui15.destroy();
+const two = [{ id: 'a', title: 'A', items: [{ type: 'toggle', key: 'a', label: 'A' }] }, { id: 'b', title: 'B', items: [{ type: 'toggle', key: 'b', label: 'B' }] }];
+const where = {};
+for (const t of ['top', 'bottom', 'left', 'right']) {
+  const u = DrawerUI.create({ title: 'T' + t, tabs: t, open: true, sections: two }), x = u.host.shadowRoot, tb = x.querySelector('.tabs').getBoundingClientRect(), bd = x.querySelector('.body').getBoundingClientRect();
+  where[t] = { top: tb.bottom <= bd.top, bottom: tb.top >= bd.bottom, left: tb.right <= bd.left, right: tb.left >= bd.right }[t];
+  u.destroy();
+}
+ok('tab bar on top, bottom, left or right of the content', where.top && where.bottom && where.left && where.right);
+const at = {};
+for (const e of ['right', 'left', 'top', 'bottom']) {
+  // the resting box (offset*, which ignores the slide transform) sits on the edge; the hidden transform pushes it off that edge
+  const u = DrawerUI.create({ title: 'E' + e, edge: e, items: [{ type: 'toggle', key: 'e', label: 'E' }] }), d = u.host.shadowRoot.querySelector('.drawer');
+  const { e: tx, f: ty } = new DOMMatrix(getComputedStyle(d).transform);
+  const L = d.offsetLeft, T = d.offsetTop, W = d.offsetWidth, H = d.offsetHeight;
+  at[e] = { right: L + W === innerWidth && T === 0 && tx === W, left: L === 0 && T === 0 && tx === -W, top: T === 0 && W === innerWidth && ty === -H, bottom: T + H === innerHeight && W === innerWidth && ty === H }[e];
+  if (!at[e]) out.push('  ' + e + ': ' + [L, T, W, H, tx, ty, innerWidth, innerHeight]);
+  d.style.transition = 'none'; u.open(); at[e] = at[e] && d.classList.contains('open') && getComputedStyle(d).transform === 'none';
+  u.destroy();
+}
+ok('drawer slides in from (and out to) the right, left, top or bottom edge ' + JSON.stringify(at), at.right && at.left && at.top && at.bottom);
+localStorage.removeItem('drawer-ui-test16');
+const u16 = DrawerUI.create({ title: 'Top', edge: 'top', storageKey: 'drawer-ui-test16', open: true, items: [{ type: 'toggle', key: 't', label: 'T' }] });
+const g16 = u16.host.shadowRoot.querySelector('.grip'), d16 = u16.host.shadowRoot.querySelector('.drawer');
+const gp16 = (t, y) => g16.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, pointerId: 1, clientX: 100, clientY: y }));
+gp16('pointerdown', d16.offsetHeight); gp16('pointermove', 250); gp16('pointerup', 250);
+ok('a top drawer resizes its height from its bottom edge, and saves it', d16.offsetHeight === 250 && JSON.parse(localStorage.getItem('drawer-ui-test16')).dh === 250 && g16.getAttribute('aria-orientation') === 'horizontal');
+g16.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); ok('arrow down makes a top drawer taller', d16.offsetHeight === 270);
+u16.destroy();
+const u17 = DrawerUI.create({ title: 'Left', edge: 'left', open: true, items: [{ type: 'toggle', key: 'l', label: 'L' }] });
+const g17 = u17.host.shadowRoot.querySelector('.grip'), d17 = u17.host.shadowRoot.querySelector('.drawer');
+const gp17 = (t, x) => g17.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: 100 }));
+gp17('pointerdown', d17.offsetWidth); gp17('pointermove', 420); gp17('pointerup', 420);
+ok('a left drawer resizes from its right edge', d17.offsetWidth === 420);
+u17.destroy();
+{ const u = DrawerUI.create({ title: 'Ver', logs: true, items: [] }), x = u.host.shadowRoot;
+  ok('Logs shows the library version', x.querySelector('.ver')?.textContent === 'drawer-ui v' + DrawerUI.version); u.destroy(); }
+window.GM_info = { script: { name: 'My script', version: '2.7' } };
+{ const u = DrawerUI.create({ title: 'Ver2', logs: true, items: [] }), x = u.host.shadowRoot;
+  ok('Logs shows the script name and version from GM_info', x.querySelector('.ver')?.textContent === 'My script v2.7 · drawer-ui v' + DrawerUI.version); u.destroy(); }
+delete window.GM_info;
 ui5.host.remove(); await tick(); ok('SPA: re-attaches if the page removes it', ui5.host.isConnected);
 ui5.destroy(); await tick(); ok('destroy stays gone', !ui5.host.isConnected);
 window.GM_getValue = (k) => (k === 'gmk' ? { v: 2 } : undefined); window.GM_setValue = (k, v) => (window.gmSet = [k, v]);
