@@ -21,7 +21,7 @@ Or, without installing anything: open `demo.html` in a browser and press `` ` ``
 // ==UserScript==
 // @name     My script
 // @match    https://example.com/*
-// @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.10.0/drawer-ui.js
+// @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.11.0/drawer-ui.js
 // @grant    none   (or GM_getValue, GM_setValue, GM_registerMenuCommand: see below)
 // ==/UserScript==
 const state = { speed: 1, mode: 'auto', enabled: true }; // your defaults
@@ -134,7 +134,7 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 // @version      1.0
 // @match        https://example.com/*
 // @noframes
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.10.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.11.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
