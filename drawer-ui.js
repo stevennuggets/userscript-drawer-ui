@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.5.1';
+  const VERSION = '1.6.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -273,10 +273,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         onpointerdown: (e) => {
           if (e.button !== 0) return;
           e.preventDefault(); grip.classList.add('drag');
-          try { grip.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
-          const move = (ev) => { drawer.style.width = dwClamp(innerWidth - ev.clientX) + 'px'; };
-          const up = () => { grip.classList.remove('drag'); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); setDw(drawer.offsetWidth); };
-          grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+          track(grip, e, (ev) => { drawer.style.width = dwClamp(innerWidth - ev.clientX) + 'px'; }, () => { grip.classList.remove('drag'); setDw(drawer.offsetWidth); });
         } });
       drawer.prepend(grip);
     }
@@ -304,25 +301,27 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       } else drawer.style.width = win.dw ? dwClamp(win.dw) + 'px' : '';
       place(handle, win.hpos);
     }
+    function track(grip, e, move, end) { // follow one pointer drag that started on grip until it is released
+      try { grip.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
+      const up = () => { for (const [t, f] of on) grip.removeEventListener(t, f); end(); };
+      const on = [['pointermove', move], ['pointerup', up], ['pointercancel', up]];
+      for (const [t, f] of on) grip.addEventListener(t, f);
+    }
     function draggable(grip, el, key) {
       grip.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || (e.target !== grip && e.target.closest('button,input,select'))) return;
         const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
         let moved = false;
-        const move = (ev) => {
+        track(grip, e, (ev) => {
           if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return; // a click, not a drag yet
           moved = true;
           place(el, { x: ev.clientX - dx, y: ev.clientY - dy });
-        };
-        const up = () => {
-          for (const [t, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) grip.removeEventListener(t, f);
+        }, () => {
           if (!moved) return;
           dragged = Date.now(); // the click that ends a drag must not open or toggle anything
           win[key] = { ...win[key], x: parseFloat(el.style.left), y: parseFloat(el.style.top) };
           save();
-        };
-        try { grip.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
-        for (const [t, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) grip.addEventListener(t, f);
+        });
       });
     }
     draggable(handle, handle, 'hpos');
@@ -331,6 +330,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const ro = !float || !root.ResizeObserver ? null : new ResizeObserver(() => {
       const s = { w: drawer.offsetWidth, h: drawer.offsetHeight };
       if (win.min || !isOpen || !sized || (s.w === sized.w && s.h === sized.h)) { if (!win.min) sized = s; return; }
+      if (s.h >= innerHeight || s.w >= innerWidth) { sized = s; return; } // squeezed by a small browser window, not resized by the user
       sized = s; win.pos = { ...win.pos, ...s }; save();
     });
     ro?.observe(drawer);
@@ -466,16 +466,19 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       sh.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
+    function importSettings(data) { // { values: {...} } (an export) or a plain { key: value } object; returns how many were applied
+      const vals = data && typeof data.values === 'object' ? data.values : data;
+      if (!vals || typeof vals !== 'object' || Array.isArray(vals)) throw new Error('not a settings file');
+      const ok = keys.filter((k) => k in vals && accept(k, vals[k]) !== undefined);
+      for (const k of ok) set(byKey[k], accept(k, vals[k]));
+      render();
+      return ok.length;
+    }
     function importJson() {
       const f = h('input', { type: 'file', accept: '.json,application/json', onchange: async () => {
         try {
-          const data = JSON.parse(await f.files[0].text());
-          const vals = data && typeof data.values === 'object' ? data.values : data;
-          if (!vals || typeof vals !== 'object') throw new Error('not a settings file');
-          const ok = keys.filter((k) => k in vals && accept(k, vals[k]) !== undefined);
-          for (const k of ok) set(byKey[k], accept(k, vals[k]));
-          render();
-          api.toast(`Imported ${ok.length} setting${ok.length === 1 ? '' : 's'}`, 'success');
+          const n = importSettings(JSON.parse(await f.files[0].text()));
+          api.toast(`Imported ${n} setting${n === 1 ? '' : 's'}`, 'success');
         } catch (err) { api.toast(`Import failed: ${err.message}`, 'error'); }
       } });
       f.click();
@@ -615,6 +618,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
             h('div', { class: 'acts' }, h('button', { type: 'button', class: 'mini', onclick: () => done(false) }, 'Cancel'), yes)));
         sh.append(m); yes.focus();
       }),
+      importSettings,
       resetPosition: () => { win.pos = win.hpos = win.dw = null; save(); layout(); },
       destroy: () => {
         destroyed = true; keep.disconnect(); ro?.disconnect(); clearInterval(urlTimer);

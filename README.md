@@ -107,6 +107,7 @@ Any item, including a `row`, can be greyed out with `disabled: true`, or `disabl
 - `clearLog()`
 - `toast(text, level, ms)`: corner notification, 4 s by default; `ms: 0` keeps it until clicked. Hovering pauses it.
 - `confirm(question)`: resolves to `true`/`false` from an in-panel dialog
+- `importSettings(data)`: apply settings from an export (`{ values: {...} }`) or a plain `{ key: value }` object, with the same checks as Import. Returns how many were applied; throws if `data` isn't an object.
 - `resetPosition()`: put the window and the pill back in their corners, and the drawer back to its starting width
 - `destroy()`
 

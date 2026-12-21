@@ -212,6 +212,14 @@ ok('its saved value survives a reload where it is added late again', JSON.parse(
 secs12b.push({ id: 'b', title: 'B', items: [{ type: 'slider', key: 'n', label: 'N', min: 5 }] }); ui12b.render();
 ok('and comes back when the control is added', ui12b.state.n === 40);
 ui12b.destroy();
+const st13 = { on: false, n: 10, mode: 'a' }, ui13 = DrawerUI.create({ title: 'Imp', state: st13, items: [
+  { type: 'toggle', key: 'on', label: 'On' }, { type: 'slider', key: 'n', label: 'N', min: 0, max: 50 }, { type: 'select', key: 'mode', label: 'M', options: ['a', 'b'] }] });
+ok('import: an export file applies its values', ui13.importSettings({ values: { on: true, n: 20, mode: 'b' } }) === 3 && st13.on === true && st13.n === 20 && st13.mode === 'b');
+ok('import: wrong types and unknown keys are skipped, numbers clamped', ui13.importSettings({ on: 'yes', n: 999, mode: 'zzz', other: 1 }) === 1 && st13.on === true && st13.n === 50 && st13.mode === 'b');
+ok('import: the panel shows imported values', ui13.host.shadowRoot.querySelector('input[type=range]').value === '50');
+let bad = 0; for (const x of [null, 'text', 5, [1, 2]]) { try { ui13.importSettings(x); } catch { bad++; } }
+ok('import: something that is not a settings object is refused', bad === 4);
+ui13.destroy();
 ui5.host.remove(); await tick(); ok('SPA: re-attaches if the page removes it', ui5.host.isConnected);
 ui5.destroy(); await tick(); ok('destroy stays gone', !ui5.host.isConnected);
 window.GM_getValue = (k) => (k === 'gmk' ? { v: 2 } : undefined); window.GM_setValue = (k, v) => (window.gmSet = [k, v]);
