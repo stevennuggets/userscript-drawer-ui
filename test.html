@@ -388,15 +388,18 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   u.destroy();
 }
 { // Q / E; a floating window the mouse isn't over leaves them to the page; columns()
+  ui.close(); // the first panel's ` hotkey reopened it earlier, and an open drawer takes Q / E
   const lit = (u) => u.host.shadowRoot.querySelector('.tab.on')?.dataset.id;
-  let blocked = false; const probe = (e) => (blocked = e.defaultPrevented); addEventListener('keydown', probe);
+  // keys start at the page's elements, like real ones, and the page listens on document: it only sees them if no panel stops them
+  const kb = (code) => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+  let reached = 0; const probe = () => reached++; document.addEventListener('keydown', probe);
   const u = DrawerUI.create({ title: 'QE', pages: true, open: true, sections: many(3) });
-  kd('KeyE'); const a = lit(u); kd('KeyQ'); kd('KeyQ');
-  ok('E / Q switch to the next / previous tab, wrapping around', a === 's1' && lit(u) === 's2' && blocked);
+  kb('KeyE'); const a = lit(u), took = reached === 0; kb('KeyQ'); kb('KeyQ');
+  ok('E / Q switch to the next / previous tab, wrapping around, and the page does not get them', a === 's1' && lit(u) === 's2' && took);
   u.destroy();
   const f = DrawerUI.create({ title: 'QEf', mode: 'float', pages: true, open: true, sections: many(3) });
-  blocked = false; kd('KeyE'); removeEventListener('keydown', probe);
-  ok('a floating window the mouse is not over leaves Q / E to the page', lit(f) === 's0' && !blocked);
+  reached = 0; kb('KeyE'); document.removeEventListener('keydown', probe);
+  ok('a floating window the mouse is not over leaves Q / E to the page', lit(f) === 's0' && reached === 1);
   const was = f.columns(); f.host.shadowRoot.querySelector('.wbtn[title=Fullscreen]').click();
   ok('columns() is off in a window and on in fullscreen', !was && f.columns());
   f.destroy();
@@ -411,6 +414,7 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   ok('a layout change builds the panel again in the same ui object, keeping its logs', count() === 1 && x().querySelector('.drawer.float') && u.isOpen() && x().querySelector('.log').textContent.includes('kept'));
   u.importSettings({ uiTabs: 'left', uiPages: true }); await tick();
   ok('an import that changes several layout keys builds one panel', count() === 1 && x().querySelector('.drawer.t-left') && st.uiPages === true);
+  x().querySelector('.tab[data-id=_settings]').click(); // one page per tab is on now
   [...x().querySelectorAll('.btn')].find((b) => b.textContent.startsWith('Reset')).click(); await tick();
   x().querySelector('.modal .danger').click(); await tick(); await tick();
   ok('reset after rebuilds goes back to the first-run layout, in one panel', count() === 1 && st.uiMode === 'drawer' && st.uiTabs === 'top' && st.uiPages === false && !x().querySelector('.float'));

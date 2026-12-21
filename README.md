@@ -65,7 +65,7 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `storageKey` | Save to `localStorage`. On load and on import, a saved value only replaces the default if it has the same type and fits the control: slider values are clamped to `min`/`max`, and dropdown and multi-select values must be among the options. |
 | `hotkey` / `hotkeyLabel` | Key combination that toggles the panel, like `'Backquote'` or `'Alt+Shift+KeyS'` (modifiers `Ctrl+Alt+Shift+Meta+` in that order, then a `KeyboardEvent.code`), and how to show it in the header. Ignored while typing in a text field. |
 | `tabKeys: false` | Turns off Q / E. By default, while the panel is open, Q and E switch to the previous / next tab (wrapping around; with side-by-side panes, past the panes on screen), and the page doesn't get them. A floating window takes them only while the mouse is over it or it has focus, so a game under it keeps Q / E. Not while typing in a text field, and not when a `hotkey` control uses that key. |
-| `gamepad: false` | Turns off the gamepad binds. By default, on a controller with the standard layout (Xbox-style): LB / RB switch to the previous / next tab and B closes the panel while it's open (over a floating window, only while the mouse is over it or it has focus), and View (Back) opens and closes it. With several panels on the page, View opens only the first and closes any that are open. The page still sees those buttons, so a game that uses View gets both. Sites that block gamepads just turn this off. |
+| `gamepad: false` | Turns off the gamepad binds. By default, on a controller with the standard layout (Xbox-style): LB / RB switch to the previous / next tab and B closes the panel while it's open (over a floating window, only while the mouse is over it or it has focus), and View (Back) opens and closes it. With several panels on the page, View opens only the first one that supports the gamepad and closes any that are open. The page still sees those buttons, so a game that uses View gets both. Sites that block gamepads just turn this off. |
 | `open` | Start open (first run only when `storageKey` is set). |
 | `onToggle(isOpen, ui)` | Called when it opens or closes. |
 | `status` | Gray line under the title; change it with `ui.setStatus()`. |
@@ -126,7 +126,7 @@ Any item, including a `row`, can be greyed out with `disabled: true`, or `disabl
 - `resetPosition()`: put the window and the pill back in their corners, the drawer back to its starting size, and leave fullscreen
 - `destroy()`
 
-Also `ui.state` and `ui.host` (the element holding the shadow root).
+Also `ui.state` and `ui.host` (the element holding the shadow root). With `layout: true`, a layout change puts a new element in `ui.host`, so read `ui.host` each time and don't keep it or its `shadowRoot` in a variable.
 
 `DrawerUI.storage.get(key, default)` / `.set(key, value)` / `.remove(key)` is the same GM-or-localStorage store, for your script's own data.
 
@@ -227,7 +227,7 @@ It should: <what you want it to do>
 - Keep settings in one flat `state` object of booleans, numbers, strings and arrays (`multi`, `palette`). Do the work in `onChange`, plus once at startup for the restored values.
 - Saved and imported values are checked against each control (slider range, dropdown options, hex colors), so don't validate them again. Do validate anything your script reads from the page.
 - Grey out settings that only matter when another is on with `disabled: (s) => …`, instead of hiding them.
-- Don't query the panel with `document.querySelector`: it lives in `ui.host.shadowRoot`.
+- Don't query the panel with `document.querySelector`: it lives in `ui.host.shadowRoot`. Read `ui.host` fresh each time, because a Layout change replaces it.
 - After changing `state` from code, call `ui.render()`: it saves and redraws. Controls added to `sections` later also need a `ui.render()`.
 - Report progress with `ui.log()` and `ui.toast()`. Let a long button action return a promise instead of managing its own spinner.
 - Don't put a filter or transform on `<html>`: the panel lives there, so it would be inverted or come unpinned from the screen. Use `<body>` instead.

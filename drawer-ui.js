@@ -4,13 +4,13 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.1.0';
+  const VERSION = '2.1.1';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten, --ov the "r,g,b" of the few remaining overlays.
-  const LIGHT = '--bg:#f3f5f7;--card:#ffffff;--bd:#cfd5dc;--hi:#e4e9ef;--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e4e9ef;--opt:#fff;--knob:#fff';
+  const LIGHT = '--ring:#15181e;--bg:#f3f5f7;--card:#ffffff;--bd:#cfd5dc;--hi:#e4e9ef;--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e4e9ef;--opt:#fff;--knob:#fff';
   const CSS = `
-:host{all:initial;--r:2px;--bg:#0e141b;--card:#1a2029;--bd:#2a3441;--hi:#232c38;--fg:#dcdedf;--mut:#8b929a;--ov:255,255,255;--trk:#2a3441;--in:#1a2029;--in2:#232c38;--opt:#0e141b;--knob:#dcdedf;--font:"Motiva Sans","Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+:host{all:initial;--r:2px;--ring:#fff;--bg:#0e141b;--card:#1a2029;--bd:#2a3441;--hi:#232c38;--fg:#dcdedf;--mut:#8b929a;--ov:255,255,255;--trk:#2a3441;--in:#1a2029;--in2:#232c38;--opt:#0e141b;--knob:#dcdedf;--font:"Motiva Sans","Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
 :host([data-theme=light]){${LIGHT}}
 @media (prefers-color-scheme:light){:host([data-theme=system]){${LIGHT}}}
 :host([data-theme=midnight]){--bg:#000;--card:#0b0e12;--bd:#1e252e;--hi:#161c24;--mut:#8a93a3;--trk:#1e252e;--in:#0b0e12;--in2:#161c24;--opt:#000}
@@ -80,7 +80,7 @@
 .cols .body>.card{flex:1 0 var(--panemin,280px);margin:0;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
 .cols .phead{position:sticky;top:0;z-index:1;background:var(--card)}
 .cols .empty{flex:1}
-.follow.cols .tabs{gap:8px}
+.follow.cols .tabs{gap:8px;padding-left:10px;padding-right:10px} /* same gap and sides as the pane row, so each tab sits over its pane */
 .follow.cols .main{overflow:auto hidden;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
 .follow.cols .tabs,.follow.cols .body{flex:none;width:max-content;min-width:100%;overflow:visible}
 .follow.cols .body{flex:1;min-height:0}
@@ -173,7 +173,7 @@ option{background:var(--opt);color:var(--fg)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes bar{to{transform:scaleX(0)}}
 @keyframes tin{from{opacity:0;transform:translateY(6px)}}
-:focus-visible{outline:2px solid #fff;outline-offset:2px}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
 .handle{position:fixed;top:calc(12px + var(--n,0) * 42px);right:12px;z-index:2147483647;padding:7px 12px;border-radius:var(--r);border:1px solid var(--bd);background:var(--card);color:var(--fg);font:700 11px var(--font);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;touch-action:none;transition:opacity .2s,transform .2s,background .12s,border-color .12s}
 .handle:hover{background:var(--hi);border-color:var(--accent,#1a9fff)}
@@ -241,11 +241,12 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
   // layout: true adds a Layout tab for the panel's shape. Those options are fixed in create(), so a change builds the panel again.
   // [state key, create() option, its first-run value from the script's own options, control]
   const side = (s) => s.uiTabs === 'left' || s.uiTabs === 'right';
-  const tabsOf = (o) => (o.tabs === 'side' ? 'left' : ['bottom', 'left', 'right'].includes(o.tabs) ? o.tabs : 'top');
+  const tabsOf = (o) => (o.tabs === 'side' ? 'left' : ['bottom', 'left', 'right'].includes(o.tabs) ? o.tabs : 'top'); // 'side' is the old name for 'left'
+  const edgeOf = (o) => (['left', 'top', 'bottom'].includes(o.edge) ? o.edge : 'right');
   const LAYOUT = [
     ['uiMode', 'mode', (o) => (o.mode === 'float' ? 'float' : 'drawer'), { type: 'select', label: 'Panel', options: [['float', 'Floating window'], ['drawer', 'Slide-in drawer']] }],
     ['uiTabs', 'tabs', tabsOf, { type: 'select', label: 'Tab bar', options: [['left', 'Left'], ['top', 'Top'], ['right', 'Right'], ['bottom', 'Bottom']] }],
-    ['uiEdge', 'edge', (o) => (['left', 'top', 'bottom'].includes(o.edge) ? o.edge : 'right'), { type: 'select', label: 'Drawer slides in from', options: [['right', 'Right'], ['left', 'Left'], ['top', 'Top'], ['bottom', 'Bottom']], disabled: (s) => s.uiMode !== 'drawer' }],
+    ['uiEdge', 'edge', edgeOf, { type: 'select', label: 'Drawer slides in from', options: [['right', 'Right'], ['left', 'Left'], ['top', 'Top'], ['bottom', 'Bottom']], disabled: (s) => s.uiMode !== 'drawer' }],
     ['uiTabSize', 'tabSize', (o) => (['fill', 'fixed'].includes(o.tabSize) ? o.tabSize : ['left', 'right'].includes(tabsOf(o)) ? 'fixed' : 'fill'), { type: 'select', label: 'Tab size', options: [['fill', 'Fill the bar'], ['fixed', 'Fixed']],
       info: 'Fill: tabs share the tab bar\'s width (or height on the side). Fixed: same size each. Tabs that don\'t fit scroll.' }],
     ['uiTabPx', 'tabPx', (o) => o.tabPx ?? 48, { type: 'slider', label: 'Fixed tab width, top/bottom bar (px)', min: 32, max: 480, step: 8, input: true, live: false, presets: [48, 160, 320], disabled: (s) => s.uiTabSize !== 'fixed' || side(s) }],
@@ -262,13 +263,14 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
   ];
   const LAYOUT_ITEMS = LAYOUT.map(([key, , , c]) => ({ key, ...c }));
   const LAYOUT_KEYS = new Set(LAYOUT.map(([k]) => k));
+  const valuesOf = (saved) => (saved?.values && typeof saved.values === 'object' ? saved.values : {}); // the page may have written anything there
   // The script's options with the saved layout in place, read before create() builds anything. state gets the first-run values,
   // so create() records those as the defaults. A rebuild (o._saved) takes the values already in state.
   function withLayout(o, state) {
-    const sv = o._saved ? null : (o.storageKey && storage.get(o.storageKey, null)?.values) || null, p = { ...o };
+    const sv = o._saved ? {} : valuesOf(o.storageKey && storage.get(o.storageKey, null)), p = { ...o };
     for (const [k, opt, first, c] of LAYOUT) {
       if (!(k in state)) state[k] = first(o);
-      const v = sv && typeof sv === 'object' && k in sv ? fit(c, state[k], sv[k]) : undefined;
+      const v = k in sv ? fit(c, state[k], sv[k]) : undefined;
       p[opt] = v !== undefined ? v : state[k];
     }
     return p;
@@ -306,6 +308,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const blank = (it) => (it.type === 'toggle' ? false : it.type === 'slider' ? it.min ?? 0 : it.type === 'multi' || it.type === 'palette' ? [] : it.type === 'color' ? '#000000' : '');
     const accept = (k, v) => fit(byKey[k], state[k], v);
     const saved = o._saved || (o.storageKey ? storage.get(o.storageKey, null) : null); // _saved: a layout rebuild hands over the old panel's state
+    const sv = valuesOf(saved);
     const open = {}, defaults = o._defaults || {}; // a rebuild keeps the real defaults, so Reset still goes back to them
     let items = [], byKey = {}, keys = [];
     function refresh() { // collect the items again: render() calls this, so controls a script adds later get defaults, saved values and hotkeys
@@ -316,7 +319,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         if (k in defaults) continue; // seen before
         if (!(k in state)) state[k] = blank(byKey[k]);
         defaults[k] = structuredClone(state[k]);
-        const v = saved?.values && k in saved.values ? accept(k, saved.values[k]) : undefined;
+        const v = k in sv ? accept(k, sv[k]) : undefined;
         if (v !== undefined) state[k] = v;
       }
       for (const s of secs()) if (!(s.id in open)) open[s.id] = saved?.sections?.[s.id] ?? !!s.open;
@@ -329,7 +332,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (Number.isFinite(v)) win.size[e] = v;
     }
     let page = saved?.page, isOpen = saved?.open ?? !!o.open, status = o.status || '', destroyed = false, query = '', dragged = 0;
-    const values = () => ({ ...(saved?.values && typeof saved.values === 'object' ? saved.values : {}), ...Object.fromEntries(keys.map((k) => [k, state[k]])) });
+    const values = () => ({ ...sv, ...Object.fromEntries(keys.map((k) => [k, state[k]])) });
     const save = () => { if (o.storageKey) storage.set(o.storageKey, { values: values(), sections: open, page, open: isOpen, ...win }); };
     const hot = () => (o.settings ? state.uiHotkey : o.hotkey) || '';
 
@@ -350,8 +353,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const head = h('div', { class: 'head' }, h('div', { class: 'title' }, h('span', { class: 'name' }, o.title), hintEl, minBtn, ghostBtn, fullBtn, wbtn('✕', 'Close', () => api.close())), statusEl);
     const q = h('input', { type: 'search', class: 'q', placeholder: 'Search…', 'aria-label': 'Search settings', oninput: () => { query = q.value.trim().toLowerCase(); body.scrollTop = 0; render(); } });
     const tabs = h('nav', { class: 'tabs', 'aria-label': 'Sections' }), body = h('div', { class: 'body' });
-    const tabPos = o.tabs === 'side' ? 'left' : ['bottom', 'left', 'right'].includes(o.tabs) ? o.tabs : 'top'; // 'side' is the old name for 'left'
-    const edge = ['left', 'top', 'bottom'].includes(o.edge) ? o.edge : 'right'; // which screen edge the slide-in drawer comes from
+    const tabPos = tabsOf(o), edge = edgeOf(o); // edge: which screen edge the slide-in drawer comes from
     const tabSize = o.tabSize === 'fixed' || o.tabSize === 'fill' ? o.tabSize : tabPos === 'left' || tabPos === 'right' ? 'fixed' : 'fill';
     // panesFollowTabs: each side-by-side pane is as wide as its tab and sits under it (top/bottom tab bar only); the two rows scroll together
     const follow = !!o.panesFollowTabs && (tabPos === 'top' || tabPos === 'bottom');
@@ -461,7 +463,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     root.addEventListener('resize', onResize);
 
     // --- controls ---
-    const set = (it, v) => { state[it.key] = v; save(); layout(); regate(); it.onChange?.(v, state, api); o.onChange?.(it.key, v, state, api); if (o.layout && LAYOUT_KEYS.has(it.key)) relayout(); };
+    const set = (it, v) => { state[it.key] = v; save(); layout(); regate(); if (o.layout && LAYOUT_KEYS.has(it.key)) relayout(); it.onChange?.(v, state, api); o.onChange?.(it.key, v, state, api); };
     // A new panel in place of this one, in the same ui object; the timer makes Reset or Import (many keys at once) one rebuild
     let relaid = 0;
     const relayout = () => { clearTimeout(relaid); relaid = setTimeout(() => {
@@ -750,8 +752,8 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     }
     // Gamepad (standard layout): LB / RB previous / next tab and B closes while open, View/Back opens and closes.
     // Pads have no events for buttons, so poll once a frame, and only while one is connected.
-    // View opens only the first panel on the page: every script's copy sees the same press.
-    const PAD = { 4: () => isOpen && aimed() && stepTab(-1), 5: () => isOpen && aimed() && stepTab(1), 1: () => isOpen && aimed() && api.close(), 8: () => (isOpen ? api.close() : panels()[0] === host && api.open()) };
+    // View opens only the first panel on the page that has pad support: every script's copy sees the same press.
+    const PAD = { 4: () => isOpen && aimed() && stepTab(-1), 5: () => isOpen && aimed() && stepTab(1), 1: () => isOpen && aimed() && api.close(), 8: () => (isOpen ? api.close() : document.querySelector('[data-drawer-ui][data-pad]') === host && api.open()) };
     const padDown = {};
     let padRaf = 0;
     const padLoop = () => {
@@ -767,7 +769,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (pads.length) padRaf = requestAnimationFrame(padLoop);
     };
     const padStart = () => { if (!padRaf) padRaf = requestAnimationFrame(padLoop); };
-    if (o.gamepad !== false && navigator.getGamepads) { root.addEventListener('gamepadconnected', padStart); padStart(); }
+    if (o.gamepad !== false && navigator.getGamepads) { host.dataset.pad = ''; root.addEventListener('gamepadconnected', padStart); padStart(); } // data-pad: older copies have no pad support, so View skips them
     root.addEventListener('keydown', onKey, true);
     // SPA resilience: if the page wipes <html>'s children, put the panel back
     const keep = new MutationObserver(() => { if (!destroyed && !host.isConnected) document.documentElement.append(host); });
