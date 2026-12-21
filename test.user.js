@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         drawer-ui playground
 // @namespace    https://github.com/stevennuggets/userscript-drawer-ui
-// @version      1.5
+// @version      1.5.1
 // @description  Try every drawer-ui feature on any site. Click the "drawer-ui playground" pill (top right) or press \.
 // @match        *://*/*
 // @noframes
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.5.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.5.1/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
