@@ -16,18 +16,18 @@
 // Changes nothing on the page. Uninstall or disable it when you're done.
 (() => {
   const state = {
-    mode: 'float', tabs: 'left', edge: 'right', pages: true, // Layout tab: rebuilds the panel
+    mode: 'float', tabs: 'left', tabSize: 'fixed', edge: 'right', pages: true, // Layout tab: rebuilds the panel
     on: true, amount: 40, choice: 'b', picks: ['x'], combo: 'Alt+Shift+KeyT', // Controls tab
     color: '#ff6b6b', palette: ['#1a9fff', '#3ecf8e', '#f5b942'], bold: false, size: 'm', // Colors tab
   };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const LAYOUT = ['mode', 'tabs', 'edge', 'pages'];
+  const LAYOUT = ['mode', 'tabs', 'tabSize', 'edge', 'pages'];
   let ui;
 
   const build = (open) => {
     ui = DrawerUI.create({
       title: 'drawer-ui playground',
-      mode: state.mode, tabs: state.tabs, edge: state.edge, pages: state.pages,
+      mode: state.mode, tabs: state.tabs, tabSize: state.tabSize, edge: state.edge, pages: state.pages,
       search: true, logs: true, settings: true,
       hotkey: 'Backslash', // not ` like example.user.js, so on example.com the two don't both toggle
       storageKey: 'drawer-ui-playground',
@@ -42,8 +42,9 @@
           { type: 'select', key: 'mode', label: 'Panel', options: [['float', 'Floating window'], ['drawer', 'Slide-in drawer']] },
           { type: 'select', key: 'tabs', label: 'Tab bar', options: [['left', 'Left'], ['top', 'Top'], ['right', 'Right'], ['bottom', 'Bottom']] },
           { type: 'select', key: 'edge', label: 'Drawer slides in from', options: [['right', 'Right'], ['left', 'Left'], ['top', 'Top'], ['bottom', 'Bottom']], disabled: (s) => s.mode !== 'drawer' },
-          { type: 'toggle', key: 'pages', label: 'One page per tab', info: 'Off: all sections in one scrolling list, and tabs scroll to them' },
-          { type: 'text', text: 'Floating window: drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered. The pill can be dragged too. Slide-in drawer: drag its inner edge to resize it, double-click the edge to reset.' },
+          { type: 'select', key: 'tabSize', label: 'Tab size', options: [['fill', 'Fill the bar'], ['fixed', 'Fixed']], info: 'Fill: tabs share the tab bar\'s width (or height on the side). Fixed: same small size each. Tabs that don\'t fit scroll.' },
+          { type: 'toggle', key: 'pages', label: 'One page per tab', info: 'Off: all sections in one scrolling list, and tabs scroll to them. Top/bottom drawers and fullscreen always show every page side by side.', disabled: (s) => s.mode === 'drawer' && (s.edge === 'top' || s.edge === 'bottom') },
+          { type: 'text', text: 'Floating window: drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered, ⛶ makes it fullscreen. The pill can be dragged too. Slide-in drawer: drag its inner edge to resize it, double-click the edge to reset.' },
         ] },
         { id: 'controls', icon: '🎛️', title: 'Controls', items: [
           { type: 'row', items: [ // side by side
