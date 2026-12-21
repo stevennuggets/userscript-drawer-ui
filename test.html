@@ -283,6 +283,49 @@ window.GM_info = { script: { name: 'My script', version: '2.7' } };
 { const u = DrawerUI.create({ title: 'Ver2', logs: true, items: [] }), x = u.host.shadowRoot;
   ok('Logs shows the script name and version from GM_info', x.querySelector('.ver')?.textContent === 'My script v2.7 · drawer-ui v' + DrawerUI.version); u.destroy(); }
 delete window.GM_info;
+const many = (n) => Array.from({ length: n }, (_, i) => ({ id: 's' + i, title: 'Section ' + i, icon: String(i % 10), items: [{ type: 'toggle', key: 'k' + i, label: 'K' + i }] }));
+const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingClientRect());
+{ // too many tabs: the bar scrolls sideways, and the picked tab is kept in view
+  const u = DrawerUI.create({ title: 'Many', pages: true, open: true, sections: many(14) }), x = u.host.shadowRoot, t = x.querySelector('.tabs');
+  ok('too many top tabs scroll left/right instead of squeezing', t.scrollWidth > t.clientWidth && rects(x, '.tab').every((r) => r.width >= 47.5));
+  x.querySelector('.tab[data-id=s13]').click();
+  const tb = x.querySelector('.tab[data-id=s13]').getBoundingClientRect(), tr = t.getBoundingClientRect();
+  ok('the picked tab is scrolled into view', t.scrollLeft > 0 && tb.left >= tr.left - 0.5 && tb.right <= tr.right + 0.5);
+  t.scrollLeft = 0; t.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }));
+  ok('the mouse wheel scrolls the tab bar sideways', t.scrollLeft > 0);
+  u.destroy();
+}
+{ // tabSize
+  const w = (o) => { const u = DrawerUI.create({ title: 'S', open: true, sections: many(2), ...o }), r = rects(u.host.shadowRoot, '.tab'); u.destroy(); return r; };
+  const fill = w({}), fixed = w({ tabSize: 'fixed' }), sideFixed = w({ tabs: 'left' }), sideFill = w({ tabs: 'left', tabSize: 'fill' });
+  ok('tabSize: top tabs fill the bar by default, or are 48px with fixed', fill[0].width > 100 && Math.round(fixed[0].width) === 48);
+  ok('tabSize: side tabs are 38px tall by default, or fill the height with fill', Math.round(sideFixed[0].height) === 38 && sideFill[0].height > 100);
+}
+{ // columns in a top/bottom drawer
+  const u = DrawerUI.create({ title: 'Cols', edge: 'bottom', pages: true, open: true, sections: many(3) }), x = u.host.shadowRoot, c = rects(x, '.body > .card');
+  ok('a bottom drawer shows every section side by side, even with pages', x.querySelector('.drawer').classList.contains('cols') && c.length === 3 && c[0].top === c[1].top && c[0].right <= c[1].left && c[1].right <= c[2].left);
+  ok('every pane on screen has its tab lit', [...x.querySelectorAll('.tab.on')].length === 3);
+  u.destroy();
+  const u2 = DrawerUI.create({ title: 'Cols2', edge: 'top', open: true, sections: many(12) }), x2 = u2.host.shadowRoot, b2 = x2.querySelector('.body');
+  ok('panes that do not fit scroll left/right, at least 280px each', b2.scrollWidth > b2.clientWidth && rects(x2, '.body > .card').every((r) => r.width >= 279.5) && !x2.querySelector('.tab[data-id=s11]').classList.contains('on'));
+  const mm = window.matchMedia; window.matchMedia = () => ({ matches: true }); // reduced motion: instant scroll (headless never runs smooth scrolling)
+  x2.querySelector('.tab[data-id=s11]').click(); window.matchMedia = mm; await tick(50); b2.dispatchEvent(new Event('scroll'));
+  ok('a tab click brings its pane into view and lights its tab', b2.scrollLeft > 0 && x2.querySelector('.tab[data-id=s11]').classList.contains('on') && x2.querySelector('.card[data-id=s11]').classList.contains('flash'));
+  ok('the right/left drawer keeps one column', !DrawerUI.create({ title: 'R' }).host.shadowRoot.querySelector('.cols'));
+  u2.destroy(); document.querySelector('[data-drawer-ui="R"]').remove();
+}
+{ // fullscreen
+  localStorage.removeItem('drawer-ui-test18');
+  const u = DrawerUI.create({ title: 'Full', mode: 'float', pages: true, storageKey: 'drawer-ui-test18', open: true, sections: many(3) }), x = u.host.shadowRoot, d = x.querySelector('.drawer');
+  const before = d.getBoundingClientRect(), fb = x.querySelector('.wbtn[title=Fullscreen]');
+  ok('pages before fullscreen', x.querySelectorAll('.body > .card').length === 1);
+  fb.click(); await tick(100); const r = d.getBoundingClientRect();
+  ok('fullscreen covers the screen and shows the pages side by side', r.left === 0 && r.top === 0 && Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight && x.querySelectorAll('.body > .card').length === 3 && fb.getAttribute('aria-pressed') === 'true');
+  ok('fullscreen is saved, its size is not', JSON.parse(localStorage.getItem('drawer-ui-test18')).full === true && JSON.parse(localStorage.getItem('drawer-ui-test18')).w === undefined);
+  fb.click(); await tick(100); const back = d.getBoundingClientRect();
+  ok('leaving fullscreen restores the window and pages', back.width === before.width && back.height === before.height && back.left === before.left && x.querySelectorAll('.body > .card').length === 1 && JSON.parse(localStorage.getItem('drawer-ui-test18')).w === undefined);
+  u.destroy();
+}
 ui5.host.remove(); await tick(); ok('SPA: re-attaches if the page removes it', ui5.host.isConnected);
 ui5.destroy(); await tick(); ok('destroy stays gone', !ui5.host.isConnected);
 window.GM_getValue = (k) => (k === 'gmk' ? { v: 2 } : undefined); window.GM_setValue = (k, v) => (window.gmSet = [k, v]);

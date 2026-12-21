@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.9.0';
+  const VERSION = '1.10.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -36,6 +36,9 @@
 .float.min{height:auto!important;min-height:0;resize:none}
 .min .main,.min .search{display:none}
 .float.ghost.open:not(:hover):not(:focus-within){opacity:var(--ghost,.35)}
+.drawer.full{inset:0!important;width:auto!important;height:auto!important;max-width:none;max-height:none;border:0;border-radius:0;resize:none}
+.full .grip{display:none}
+.full .head{cursor:default}
 .head{padding:14px 12px 12px 18px;border-bottom:1px solid rgba(var(--ov),.06)}
 .title{display:flex;align-items:center;gap:6px;font-weight:600;font-size:15px}
 .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -49,8 +52,8 @@
 .q,.num{width:100%;padding:7px 10px;border-radius:8px;border:1px solid rgba(var(--ov),.08);background:var(--in);color:var(--fg);font:inherit;outline:none}
 .q:focus,.num:focus{border-color:var(--accent,#1a9fff)}
 .num{width:76px;padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums}
-.tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid rgba(var(--ov),.06)}
-.tab{flex:1;height:38px;border:0;border-radius:8px;background:transparent;color:var(--mut);font:17px system-ui,sans-serif;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s}
+.tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid rgba(var(--ov),.06);overflow:auto hidden;scrollbar-width:none}
+.tab{flex:1 0 48px;height:38px;border:0;border-radius:8px;background:transparent;color:var(--mut);font:17px system-ui,sans-serif;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s}
 .tab:hover{background:rgba(var(--ov),.07)}
 .tab:active{transform:scale(.94)}
 .tab.on{background:rgba(var(--ov),.12);box-shadow:inset 0 -2px 0 var(--accent,#1a9fff)}
@@ -62,11 +65,19 @@
 .t-left .tabs{border-right:1px solid rgba(var(--ov),.06)}
 .t-right .tabs{border-left:1px solid rgba(var(--ov),.06)}
 .t-bottom .tabs{border-bottom:0;border-top:1px solid rgba(var(--ov),.06)}
+.ts-fixed .tab{flex:0 0 48px}
 .t-left .tab,.t-right .tab{flex:none;width:40px}
+.ts-fill.t-left .tab,.ts-fill.t-right .tab{flex:1 0 38px}
 .t-left .tab.on{box-shadow:inset 2px 0 0 var(--accent,#1a9fff)}
 .t-right .tab.on{box-shadow:inset -2px 0 0 var(--accent,#1a9fff)}
 .t-bottom .tab.on{box-shadow:inset 0 2px 0 var(--accent,#1a9fff)}
 .body{flex:1;overflow:auto;padding:10px 10px 18px;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
+.cols .body{display:flex;gap:8px;overflow:auto hidden;padding:10px;scroll-snap-type:x proximity;scroll-padding:0 10px}
+.cols .body>.card{flex:1 0 280px;margin:0;scroll-snap-align:start;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
+.cols .phead{position:sticky;top:0;z-index:1;background:var(--bg)}
+.cols .empty{flex:1}
+.card.flash{animation:flash .7s}
+@keyframes flash{from{border-color:var(--accent,#1a9fff)}}
 .empty{padding:24px;text-align:center;color:var(--mut)}
 .card{background:rgba(var(--ov),.035);border:1px solid rgba(var(--ov),.06);border-radius:10px;margin:0 0 8px;overflow:hidden}
 summary,.phead{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;font-weight:600}
@@ -257,7 +268,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     }
     refresh();
     const okPos = (p) => (p && typeof p === 'object' ? p : null);
-    const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost, dw: Number.isFinite(saved?.dw) ? saved.dw : null, dh: Number.isFinite(saved?.dh) ? saved.dh : null }; // window, pill and drawer width/height layout
+    const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost, dw: Number.isFinite(saved?.dw) ? saved.dw : null, dh: Number.isFinite(saved?.dh) ? saved.dh : null, full: !!saved?.full }; // window, pill and drawer width/height layout, fullscreen
     let page = saved?.page, isOpen = saved?.open ?? !!o.open, status = o.status || '', destroyed = false, query = '', dragged = 0;
     const values = () => ({ ...(saved?.values && typeof saved.values === 'object' ? saved.values : {}), ...Object.fromEntries(keys.map((k) => [k, state[k]])) });
     const save = () => { if (o.storageKey) storage.set(o.storageKey, { values: values(), sections: open, page, open: isOpen, ...win }); };
@@ -276,12 +287,14 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const wbtn = (icon, title, fn) => h('button', { type: 'button', class: 'wbtn', title, 'aria-label': title, onclick: fn }, icon);
     const minBtn = float && wbtn('–', 'Minimize', () => { win.min = !win.min; save(); layout(); });
     const ghostBtn = float && wbtn('◐', 'Fade when not hovered', () => { win.ghost = !win.ghost; save(); layout(); });
-    const head = h('div', { class: 'head' }, h('div', { class: 'title' }, h('span', { class: 'name' }, o.title), hintEl, minBtn, ghostBtn, wbtn('✕', 'Close', () => api.close())), statusEl);
+    const fullBtn = wbtn('⛶', 'Fullscreen', () => { win.full = !win.full; save(); layout(); render(); });
+    const head = h('div', { class: 'head' }, h('div', { class: 'title' }, h('span', { class: 'name' }, o.title), hintEl, minBtn, ghostBtn, fullBtn, wbtn('✕', 'Close', () => api.close())), statusEl);
     const q = h('input', { type: 'search', class: 'q', placeholder: 'Search…', 'aria-label': 'Search settings', oninput: () => { query = q.value.trim().toLowerCase(); body.scrollTop = 0; render(); } });
     const tabs = h('nav', { class: 'tabs', 'aria-label': 'Sections' }), body = h('div', { class: 'body' });
     const tabPos = o.tabs === 'side' ? 'left' : ['bottom', 'left', 'right'].includes(o.tabs) ? o.tabs : 'top'; // 'side' is the old name for 'left'
     const edge = ['left', 'top', 'bottom'].includes(o.edge) ? o.edge : 'right'; // which screen edge the slide-in drawer comes from
-    const drawer = h('div', { class: `drawer t-${tabPos}` + (float ? ' float' : ` e-${edge}`), role: 'dialog', 'aria-label': o.title },
+    const tabSize = o.tabSize === 'fixed' || o.tabSize === 'fill' ? o.tabSize : tabPos === 'left' || tabPos === 'right' ? 'fixed' : 'fill';
+    const drawer = h('div', { class: `drawer t-${tabPos} ts-${tabSize}` + (float ? ' float' : ` e-${edge}`), role: 'dialog', 'aria-label': o.title },
       head, o.search && h('div', { class: 'search' }, q), h('div', { class: 'main' }, tabs, body));
     const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     if (o.width) drawer.style.setProperty('--w', typeof o.width === 'number' ? o.width + 'px' : o.width);
@@ -289,6 +302,8 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     // A left/right drawer's size is its width (win.dw), a top/bottom drawer's is its height (win.dh); CSS px.
     const zoom = () => (zoomOK ? clamp((o.settings ? state.uiScale : o.scale ?? 100) / 100, 0.5, 2) : 1);
     const across = edge === 'top' || edge === 'bottom', dsKey = across ? 'dh' : 'dw';
+    const cols = () => o.columns ?? ((!float && across) || win.full); // every section side by side, as its own pane
+    const paged = () => o.pages && !cols();
     const dsClamp = (v) => Math.round(clamp(v, across ? 160 : 240, (across ? innerHeight : innerWidth) / zoom()));
     const setDs = (v) => { win[dsKey] = v == null ? null : dsClamp(v); save(); layout(); };
     const sizeOf = () => (across ? drawer.offsetHeight : drawer.offsetWidth);
@@ -320,8 +335,11 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       if (accent) host.style.setProperty('--accent', accent);
       const hk = hot();
       hintEl.textContent = hk ? `${(hk === o.hotkey && o.hotkeyLabel) || keyLabel(hk)} or Esc` : 'Esc closes';
+      drawer.classList.toggle('full', win.full); drawer.classList.toggle('cols', cols());
+      fullBtn.classList.toggle('on', win.full); fullBtn.setAttribute('aria-pressed', String(win.full));
+      fullBtn.title = fullBtn.ariaLabel = win.full ? 'Exit fullscreen' : 'Fullscreen';
       if (float) {
-        drawer.classList.toggle('min', win.min); minBtn.classList.toggle('on', win.min);
+        drawer.classList.toggle('min', win.min && !win.full); minBtn.classList.toggle('on', win.min); minBtn.hidden = win.full;
         drawer.classList.toggle('ghost', win.ghost); ghostBtn.classList.toggle('on', win.ghost);
         drawer.style.setProperty('--ghost', (state.uiOpacity ?? 35) / 100);
         drawer.style.width = win.pos?.w ? win.pos.w + 'px' : '';
@@ -341,7 +359,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     }
     function draggable(grip, el, key) {
       grip.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0 || (e.target !== grip && e.target.closest('button,input,select'))) return;
+        if (e.button !== 0 || (el === drawer && win.full) || (e.target !== grip && e.target.closest('button,input,select'))) return;
         const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
         let moved = false;
         track(grip, e, (ev) => {
@@ -362,6 +380,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     let sized = null; // last size seen, so only a real resize (CSS resize grip) is saved
     const ro = !float || !root.ResizeObserver ? null : new ResizeObserver(() => {
       const s = { w: drawer.offsetWidth, h: drawer.offsetHeight };
+      if (win.full) return; // the screen's size, not one to remember
       if (win.min || !isOpen || !sized || (s.w === sized.w && s.h === sized.h)) { if (!win.min) sized = s; return; }
       const cs = getComputedStyle(drawer);
       if (s.h >= parseFloat(cs.maxHeight) - 1 || s.w >= parseFloat(cs.maxWidth) - 1) { sized = s; return; } // squeezed by a small browser window, not resized by the user
@@ -530,7 +549,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     }
     function reset() {
       for (const k of keys) set(byKey[k], structuredClone(defaults[k]));
-      Object.assign(win, { pos: null, hpos: null, min: false, ghost: false, dw: null, dh: null });
+      Object.assign(win, { pos: null, hpos: null, min: false, ghost: false, dw: null, dh: null, full: false });
       for (const s of secs()) open[s.id] = !!s.open;
       page = undefined; query = q.value = '';
       save(); layout(); render();
@@ -539,23 +558,38 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
 
     // --- sections, tabs, search ---
     const markTab = () => {
-      let on = page;
-      if (!o.pages) {
-        if (!host.isConnected) return; // nothing has a position yet
-        const top = body.getBoundingClientRect().top + 12;
-        for (const d of body.querySelectorAll('details')) if (d.getBoundingClientRect().top <= top) on = d.dataset.id;
+      let on = new Set([page]);
+      if (!host.isConnected) return; // nothing has a position yet
+      const br = body.getBoundingClientRect();
+      if (cols()) { // every pane that is mostly on screen
+        on = new Set([...body.children].filter((c) => { const r = c.getBoundingClientRect(); return c.dataset.id && Math.min(r.right, br.right) - Math.max(r.left, br.left) > r.width / 2; }).map((c) => c.dataset.id));
+      } else if (!paged()) {
+        for (const d of body.querySelectorAll('details')) if (d.getBoundingClientRect().top <= br.top + 12) on = new Set([d.dataset.id]);
       }
-      for (const b of tabs.children) b.classList.toggle('on', b.dataset.id === on);
+      for (const b of tabs.children) b.classList.toggle('on', on.has(b.dataset.id));
+      // keep the (first) lit tab in view when the tab bar scrolls; rects are screen px, scroll offsets CSS px
+      const b = tabs.querySelector('.on'), tr = tabs.getBoundingClientRect(), z = zoom();
+      if (!b || !tr.width) return;
+      const r = b.getBoundingClientRect(), side = tabPos === 'left' || tabPos === 'right';
+      const [lo, hi, tlo, thi] = side ? [r.top, r.bottom, tr.top, tr.bottom] : [r.left, r.right, tr.left, tr.right];
+      const d = lo < tlo ? lo - tlo - 10 : hi > thi ? hi - thi + 10 : 0;
+      if (d) tabs[side ? 'scrollTop' : 'scrollLeft'] += d / z;
     };
     const hit = (it) => (it.type === 'row' ? (it.items || []).some(hit) : null) || [it.label, typeof it.text === 'string' && it.text].some((x) => x && String(x).toLowerCase().includes(query));
     function render() {
       refresh();
       gates = [];
-      const scroll = body.scrollTop, all = secs();
+      const scroll = body.scrollTop, scrollX = body.scrollLeft, all = secs();
       if (!o.pages) page = undefined;
-      else if (!all.some((s) => s.id === page)) page = all[0]?.id; // first run, or the saved page is gone
+      else if (!all.some((s) => s.id === page)) page = all[0]?.id; // first run, or the saved page is gone (kept while columns show every page)
       tabs.replaceChildren(...(all.length > 1 ? all.map((s) => h('button', { type: 'button', class: 'tab', title: s.title, 'aria-label': s.title, 'data-id': s.id, onclick: () => {
         if (query) { query = q.value = ''; render(); }
+        if (cols()) { // bring that pane into view and flash it
+          const c = body.querySelector(`.card[data-id="${CSS_escape(s.id)}"]`);
+          c.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
+          c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+          return;
+        }
         if (o.pages) { page = s.id; save(); body.scrollTop = 0; return render(); }
         const d = body.querySelector(`details[data-id="${CSS_escape(s.id)}"]`);
         d.open = open[s.id] = true; save(); // the details 'toggle' event comes a moment later
@@ -567,6 +601,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       const flat = (s) => h('div', { class: 'card', 'data-id': s.id }, h('div', { class: 'phead' }, s.icon ? h('span', { 'aria-hidden': 'true' }, s.icon) : null, s.title), its(s).map(control));
       const top = (o.items || []).filter((it) => !query || hit(it));
       const cards = query ? all.filter((s) => its(s).length).map(flat)
+        : cols() ? all.map(flat)
         : o.pages ? all.filter((s) => s.id === page).map(flat)
         : all.map((s) => {
           const d = h('details', { class: 'card', open: open[s.id], 'data-id': s.id }, h('summary', {}, s.icon ? h('span', { 'aria-hidden': 'true' }, s.icon) : null, s.title), (s.items || []).map(control));
@@ -576,7 +611,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       body.replaceChildren(...[top.length ? h('div', { class: 'card' }, top.map(control)) : null, ...cards].filter(Boolean));
       regate();
       if (query && !body.children.length) body.append(h('div', { class: 'empty' }, 'No matches'));
-      body.scrollTop = scroll;
+      body.scrollTop = scroll; body.scrollLeft = scrollX;
       markTab();
     }
     function show(v) {
@@ -594,6 +629,11 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
 
     // --- events ---
     body.addEventListener('scroll', markTab, { passive: true });
+    // the mouse wheel scrolls sideways where the content only scrolls sideways: a top/bottom tab bar, and the gaps between panes
+    for (const el of [tabs, body]) el.addEventListener('wheel', (e) => {
+      if ((el === tabs && (tabPos === 'left' || tabPos === 'right')) || (el === body && (!cols() || e.target.closest('.card'))) || el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      e.preventDefault(); el.scrollLeft += e.deltaY;
+    }, { passive: false });
     drawer.addEventListener('keydown', (e) => { if (e.key === 'Escape') api.close(); });
     // The page (often a game) must not see clicks, keys or scrolls aimed at the drawer.
     for (const ev of KEYS) host.addEventListener(ev, (e) => e.stopPropagation());
@@ -664,7 +704,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         sh.append(m); yes.focus();
       }),
       importSettings,
-      resetPosition: () => { win.pos = win.hpos = win.dw = win.dh = null; save(); layout(); },
+      resetPosition: () => { win.pos = win.hpos = win.dw = win.dh = null; win.full = false; save(); layout(); render(); },
       destroy: () => {
         destroyed = true; keep.disconnect(); ro?.disconnect(); clearInterval(urlTimer);
         root.removeEventListener('keydown', onKey, true); root.removeEventListener('resize', onResize);
