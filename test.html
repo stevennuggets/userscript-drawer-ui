@@ -426,6 +426,14 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
     u.destroy();
   }
 }
+{ // animations, and Reduce motion
+  const st = {}, u = DrawerUI.create({ title: 'Move', open: true, pages: true, settings: true, state: st, sections: many(2) }), x = u.host.shadowRoot, an = (q) => getComputedStyle(x.querySelector(q)).animationName;
+  const none = an('.body .card'); x.querySelector('.tab[data-id=s1]').click(); const tab = an('.body .card'); u.confirm('Sure?'); u.toast('hi');
+  ok('a new tab and a dialog fade in', none === 'none' && tab === 'fadein' && an('.modal') === 'fadein');
+  u.importSettings({ uiReduceMotion: true });
+  ok('Reduce motion stops every animation but the hidden toast timer', an('.modal') === 'none' && an('.box') === 'none' && getComputedStyle(x.querySelector('.drawer')).transitionProperty === 'none' && an('.toast') === 'none' && an('.toast>i') === 'bar' && getComputedStyle(x.querySelector('.toast>i')).opacity === '0');
+  u.destroy();
+}
 { // two tabs, one store
   localStorage.removeItem('drawer-ui-test21');
   const mk = () => DrawerUI.create({ title: 'Tab', storageKey: 'drawer-ui-test21', settings: true, state: { a: false, n: 1 }, items: [{ type: 'toggle', key: 'a', label: 'A' }, { type: 'slider', key: 'n', label: 'N', min: 0, max: 9 }] });

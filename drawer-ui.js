@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.5.1';
+  const VERSION = '2.6.0';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten.
@@ -87,7 +87,9 @@
 .pfixed.cols .body>.card{flex:0 0 max(var(--panepx),var(--panemin,280px))}
 .follow.ts-fixed.cols .body>.card,.follow.ts-fixed.cols .tab{flex:0 0 max(var(--tabpx,48px),var(--panemin,280px))}
 .follow.ts-fill.cols .tab{flex:1 0 var(--panemin,280px)}
-.card.flash{animation:flash .7s}
+.in{animation:fadein .2s ease-out}
+.card.flash{animation:flash .7s,fadein .2s ease-out}
+@keyframes fadein{from{opacity:0}}
 @keyframes flash{from{border-color:var(--accent,#1a9fff)}}
 .hints{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 14px;padding:7px 16px;background:var(--card);border-top:1px solid var(--bd);color:var(--mut);font-size:11px}
 .hint{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;transition:opacity .12s}
@@ -170,7 +172,8 @@ option{background:var(--opt);color:var(--fg)}
 .toast:hover{background:var(--hi)}
 .toast i{position:absolute;left:0;bottom:0;width:100%;height:2px;background:var(--c);transform-origin:left;animation:bar linear forwards}
 .toast:hover i{animation-play-state:paused}
-.modal{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(0,0,0,.6)}
+.modal{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(0,0,0,.6);animation:fadein .2s ease-out}
+.modal .box{animation:tin .2s ease-out}
 .box{width:min(320px,90vw);padding:18px;border-radius:calc(var(--r) * 2);border:1px solid var(--bd);background:var(--card);color:var(--fg);font:14px/1.4 var(--font)}
 .box p{margin:0 0 16px}
 .acts{display:flex;justify-content:flex-end;gap:8px}
@@ -195,10 +198,8 @@ option{background:var(--opt);color:var(--fg)}
 :host([data-onpad=fill]) :is(.row:has(>:is(.sw,select,input[type=range]):focus),.pick label:has(:focus)) :is(.sw,select,input[type=range]):focus{outline:none}
 :host([data-onpad=fill]) :is(.row:has(>:is(.sw,select,input[type=range]):focus),.pick label:has(:focus)) .sw:checked::after{background:var(--hl)}
 :host([data-onpad=fill]) :is(.row:has(>:is(.sw,select,input[type=range]):focus),.pick label:has(:focus)) .chip[aria-pressed=true]{color:var(--hl)}
-@media (prefers-reduced-motion:no-preference){
 :host([data-onpad]) :focus{animation:ring .25s ease-out}
 :host([data-onpad=fill]) :is(.btn,.chip:not([aria-pressed=true]),.key,.mini,.wbtn,.tab,summary):focus,:host([data-onpad=fill]) :is(.row:has(>:is(.sw,select,input[type=range]):focus),.pick label:has(:focus)){animation:fill .25s ease-out}
-}
 @keyframes ring{from{outline-color:transparent}}
 @keyframes fill{from{background-color:#fff}}
 .cols .row,.cols .pad{scroll-margin-top:40px}
@@ -206,7 +207,8 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
 .handle{position:fixed;top:calc(12px + var(--n,0) * 42px);right:12px;z-index:2147483647;padding:7px 12px;border-radius:var(--r);border:1px solid var(--bd);background:var(--card);color:var(--fg);font:700 11px var(--font);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;touch-action:none;transition:opacity .2s,transform .2s,background .12s,border-color .12s}
 .handle:hover{background:var(--hi);border-color:var(--accent,#1a9fff)}
 .handle.hide,.handle.off{opacity:0;pointer-events:none;transform:translateX(8px)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
+:host([data-still]) :not(.toast>i),:host([data-still]) ::before,:host([data-still]) ::after{animation:none!important;transition:none!important}
+:host([data-still]) .toast>i{opacity:0} /* its shrinking is the toast's timer: let it run, unseen */`;
 
   // h('tag', { class, title, onclick, ...props }, ...children): text children are set as text, never parsed as HTML
   function h(tag, props, ...kids) {
@@ -330,7 +332,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     if (o.layout) builtin.push({ id: '_layout', icon: '🧩', title: 'Layout', items: LAYOUT_ITEMS });
     if (o.logs) builtin.push({ id: '_logs', icon: '📜', title: 'Logs', items: [{ type: 'log', label: 'Logs' }] });
     if (o.settings) {
-      state.uiTheme ??= o.theme || 'dark'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35; state.uiAccent ??= o.accent || '#1a9fff'; state.uiScale ??= o.scale || 100; state.uiRadius ??= o.radius ?? 2;
+      state.uiTheme ??= o.theme || 'dark'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35; state.uiAccent ??= o.accent || '#1a9fff'; state.uiScale ??= o.scale || 100; state.uiRadius ??= o.radius ?? 2; state.uiReduceMotion ??= !!o.reduceMotion;
       if (o.gamepad !== false) { state.uiPadFocus ??= o.padFocus === 'fill' ? 'fill' : 'ring'; state.uiPadTabs ??= o.padTabs !== false; }
       builtin.push({ id: '_settings', icon: '🛠️', title: 'Settings', items: [
         { type: 'select', key: 'uiTheme', label: 'Theme', options: [['dark', 'Dark'], ['light', 'Light'], ['midnight', 'Midnight (OLED)'], ['system', 'Follow system']] },
@@ -338,6 +340,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
           info: zoomOK ? 'Makes the whole panel bigger or smaller, like a display scaling setting' : 'Needs a newer browser (CSS zoom)' },
         { type: 'color', key: 'uiAccent', label: 'Accent color' },
         { type: 'slider', key: 'uiRadius', label: 'Corner radius (px)', min: 0, max: 12, step: 1, input: true, presets: [0, 2, 6], info: '0 is square; the window, cards and controls round together' },
+        { type: 'toggle', key: 'uiReduceMotion', label: 'Reduce motion', info: 'Turns off every animation in the panel. Always so when your system asks for reduced motion.' },
         { type: 'hotkey', key: 'uiHotkey', label: 'Open / close panel' },
         ...(float ? [{ type: 'slider', key: 'uiOpacity', label: 'Faded opacity (◐)', min: 10, max: 100, step: 5, input: true }] : []),
         ...(o.gamepad !== false ? [
@@ -475,7 +478,9 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       const z = zoom(), x = clamp(p.x, 0, innerWidth - Math.min(el.offsetWidth * z, innerWidth)), y = clamp(p.y, 0, innerHeight - Math.min(el.offsetHeight * z, 40)); // p is in screen px
       Object.assign(el.style, { left: x / z + 'px', top: y / z + 'px', right: 'auto' });
     }
+    const still = () => !!(o.settings ? state.uiReduceMotion : o.reduceMotion) || reduced(); // the user's switch, or the system's
     function layout() {
+      host.toggleAttribute('data-still', !!still());
       host.dataset.theme = state.uiTheme || o.theme || 'dark';
       host.style.zoom = zoom(); host.style.setProperty('--z', zoom()); // first: everything below measures the zoomed panel
       const accent = o.settings ? hexOf(state.uiAccent) : o.accent;
@@ -715,6 +720,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     }
 
     // --- sections, tabs, search ---
+    const play = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }; // (re)start a CSS animation
     let stepped = null; // id of the tab last picked, for stepTab()
     const markTab = () => {
       let on = new Set([page]);
@@ -746,14 +752,20 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         stepped = s.id;
         if (cols()) { // bring that pane into view and flash it
           const c = body.querySelector(`.card[data-id="${CSS_escape(s.id)}"]`);
-          c.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
-          c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+          c.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still() ? 'auto' : 'smooth' });
+          play(c, 'flash');
           return;
         }
-        if (o.pages) { page = s.id; save(); body.scrollTop = 0; return render(); }
+        if (o.pages) {
+          const other = page !== s.id;
+          page = s.id; save(); body.scrollTop = 0; render();
+          if (other) play(body.querySelector(`.card[data-id="${CSS_escape(s.id)}"]`), 'in');
+          return;
+        }
         const d = body.querySelector(`details[data-id="${CSS_escape(s.id)}"]`);
         d.open = open[s.id] = true; save(); // the details 'toggle' event comes a moment later
-        d.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
+        play(d, 'in');
+        d.scrollIntoView({ block: 'start', behavior: still() ? 'auto' : 'smooth' });
       } }, h('span', { class: s.icon ? 'ic' : 'ic letter', 'aria-hidden': 'true' }, s.icon || s.title[0]), o.tabText ? h('span', { class: 'tl' }, s.title) : null)) : [])); // tabText: the name shows once the tab is wide enough
       tabs.style.display = all.length > 1 ? '' : 'none';
       drawHints();

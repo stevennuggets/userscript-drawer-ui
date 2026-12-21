@@ -66,6 +66,7 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `hotkey` / `hotkeyLabel` | Key combination that toggles the panel, like `'Backquote'` or `'Alt+Shift+KeyS'` (modifiers `Ctrl+Alt+Shift+Meta+` in that order, then a `KeyboardEvent.code`), and how to show it in the button hints. Ignored while typing in a text field. |
 | `tabKeys: false` | Turns off Q / E. By default, while the panel is open, Q and E switch to the previous / next tab (wrapping around; with side-by-side panes, past the panes on screen), and the page doesn't get them. A floating window takes them only while the mouse is over it or it has focus, so a game under it keeps Q / E. Not while typing in a text field, and not when a `hotkey` control uses that key. |
 | `gamepad: false` | Turns off the gamepad binds. By default, on a controller with the standard layout (Xbox-style): View (Back) opens and closes the panel. The D-pad or left stick moves between controls, A presses a button, flips a switch or picks the next dropdown option, left / right changes a slider or dropdown, up / down scrolls the log and moves on at its end, LB / RB switch to the previous / next tab, and B cancels a question or closes the panel. A on a color opens a small editor with hue, saturation and lightness sliders (and Remove, for a palette color). Text boxes need a keyboard. A floating window listens only while it has focus, so a game under it keeps the pad: View gives it focus when it opens it (press it twice if the window is already open). Controllers without the standard layout, like wheels, are ignored. With several panels on the page, View opens only the first one that supports the gamepad and closes any that are open. The page still sees those buttons, so a game that uses View gets both. Sites that block gamepads just turn this off. |
+| `reduceMotion: true` | No animations: no slides, fades, spinner or smooth scrolling. Always so when the system asks for reduced motion. With `settings: true` it's only the first-run value; the user changes it with the Reduce motion switch. |
 | `padFocus` | How the control the gamepad is on looks: `'ring'` (default, a white outline) or `'fill'` (the button, or a switch's, slider's or dropdown's whole row, filled with the accent color). Both fade in from white on every move. With `settings: true` it's only the first-run value; the user changes it with "Gamepad highlight". |
 | `padTabs: false` | The D-pad and stick skip the tab bar; LB / RB still switch tabs. With `settings: true` it's only the first-run value; the user changes it with "Gamepad can move onto the tabs". |
 | `hints: false` | Hides the button hints. By default a bar at the bottom of the panel shows what the buttons do (Q / E, Esc and the panel hotkey), and switches to the D-pad, A, LB / RB, B and View once a gamepad button is pressed, and back on the next key press. In a floating window, hints for buttons it isn't listening to right now are dimmed. |
@@ -86,7 +87,7 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `mode: 'float'` | Floating window instead of the drawer: drag the header, resize from the bottom-right corner, – minimize, ◐ fade when not hovered. Position, size and both toggles are remembered. |
 | `search: true` | Search box that filters controls by label. A section whose title matches shows all its controls. |
 | `logs: true` | Adds a Logs tab. Write to it with `ui.log()`. It shows the script's name and version (from the userscript manager's `GM_info`, which needs no `@grant`) and the library version, and Copy puts that line first, so pasted logs in a bug report say which versions they came from. |
-| `settings: true` | Adds a Settings tab with the theme, a recorder to rebind the panel hotkey, the fade opacity (float mode), and Export (.json download), Copy to clipboard, Import (.json) and Reset to defaults (asks first). It also has an accent-color picker, a Corner radius slider (0–12 px, presets 0 / 2 / 6) and a Size (DPI scale) slider, 50–200%, that makes the whole panel bigger or smaller. It has 100% / 125% / 150% preset buttons and applies a dragged value when you let go, so the panel doesn't jump while you drag. It stores `uiTheme`, `uiAccent`, `uiRadius`, `uiScale`, `uiHotkey`, `uiPadFocus`, `uiPadTabs` and `uiOpacity` in `state`. |
+| `settings: true` | Adds a Settings tab with the theme, a recorder to rebind the panel hotkey, the fade opacity (float mode), and Export (.json download), Copy to clipboard, Import (.json) and Reset to defaults (asks first). It also has an accent-color picker, a Corner radius slider (0–12 px, presets 0 / 2 / 6) and a Size (DPI scale) slider, 50–200%, that makes the whole panel bigger or smaller. It has 100% / 125% / 150% preset buttons and applies a dragged value when you let go, so the panel doesn't jump while you drag. It stores `uiTheme`, `uiAccent`, `uiRadius`, `uiScale`, `uiReduceMotion`, `uiHotkey`, `uiPadFocus`, `uiPadTabs` and `uiOpacity` in `state`. |
 | `theme` | `'dark'` (default), `'light'`, `'midnight'` or `'system'`. With `settings: true` this is only the first-run choice. |
 | `onUrlChange(url, ui)` | Called when the URL changes without a page load (single-page apps). Checked twice a second. |
 | `menu: false` | Don't add "Toggle …" and "Reset … position" to the userscript manager's menu (only added when the script grants `GM_registerMenuCommand`). |
@@ -137,7 +138,7 @@ Closing: Esc (a floating window only while the mouse is over it or it has focus)
 
 ## For AI assistants
 
-### A prompt to give your AI
+### A prompt to give your AI: new script
 
 Copy this into your AI chat and fill in the last two lines. If your AI can't open links, paste this README's "For AI assistants" section after the prompt.
 
@@ -152,6 +153,26 @@ First read https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/
 
 The script should run on: <the site, e.g. https://example.com/*>
 It should: <what you want it to do>
+```
+
+### A prompt to give your AI: update an old script
+
+For a script that already uses this library. Copy this into your AI chat and paste your whole script after it. If your AI can't open links, paste this README too.
+
+```text
+Update my userscript below to the newest version of the drawer-ui library.
+First read https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/README.md, both the options table and the "For AI assistants" section.
+- Change the drawer-ui @require line to exactly the one in the README's starter template. If the library is pasted into the script instead, replace that copy with the @require line.
+- Raise @version, or my userscript manager won't offer the update.
+- Don't lose my saved settings: keep @name, @namespace, storageKey, and every key and default in `state` as they are. Only rename a key if it clashes with one of the panel's own `ui...` keys, and tell me if you do.
+- Turn on `layout: true, logs: true, settings: true` if they're missing, and add any @grant lines the template has and my script doesn't.
+- If the script has its own Layout tab, or its own controls for the panel's theme, size or hotkey, remove them and the code that rebuilds the panel for them: the built-in tabs do that now. Pass their old defaults to create() as options.
+- Fix anything that breaks the README's Rules list.
+- Don't change what the script does on the page.
+- Give me the whole script in one code block, then a short list of what you changed and anything I have to set again.
+
+My script:
+<paste the whole script here>
 ```
 
 ### Start a new script from the playground's setup
@@ -199,7 +220,7 @@ It should: <what you want it to do>
 })();
 ```
 
-`layout: true`, `logs: true` and `settings: true` add the Layout, Logs and Settings tabs after your own. Layout holds the panel's shape (floating window or drawer, the drawer's edge, tab bar side, tab and pane sizes, tab names, pages) and builds the panel again on each change; `ui` keeps working. Settings holds the theme, size (DPI scale), accent color, corner radius, gamepad highlight, panel hotkey, fade opacity, and export / import / reset.
+`layout: true`, `logs: true` and `settings: true` add the Layout, Logs and Settings tabs after your own. Layout holds the panel's shape (floating window or drawer, the drawer's edge, tab bar side, tab and pane sizes, tab names, pages) and builds the panel again on each change; `ui` keeps working. Settings holds the theme, size (DPI scale), accent color, corner radius, reduce motion, gamepad highlight, panel hotkey, fade opacity, and export / import / reset.
 
 ### Every control in one line
 
@@ -224,7 +245,7 @@ It should: <what you want it to do>
 - A script people install from a link needs `@downloadURL` and `@updateURL` set to that link (the playground and example have them). Without them, a copy installed by pasting or from a file never updates: Violentmonkey says "no update found". Bump `@version` with every change, or no update is offered.
 - Every script gets `layout: true` along with `settings: true`, so users can pick the panel's shape themselves. Leave it out only if the user asks for a fixed layout. Don't build your own Layout tab.
 - Every script needs its own `storageKey` and its own `hotkey`. Two scripts on one site with the same hotkey open together. The playground uses `\` and the example uses `` ` ``.
-- Keys starting with `ui` belong to the panel: `uiTheme`, `uiAccent`, `uiRadius`, `uiScale`, `uiHotkey`, `uiPadFocus`, `uiPadTabs` and `uiOpacity` with `settings: true`, and `uiMode`, `uiTabs`, `uiEdge`, `uiTabSize`, `uiTabPx`, `uiSideTabPx`, `uiFollow`, `uiPanePx`, `uiPaneMin`, `uiTabText` and `uiPages` with `layout: true`. Don't use them for your own settings. Each key holds one value, so use each key once in the whole panel.
+- Keys starting with `ui` belong to the panel: `uiTheme`, `uiAccent`, `uiRadius`, `uiScale`, `uiReduceMotion`, `uiHotkey`, `uiPadFocus`, `uiPadTabs` and `uiOpacity` with `settings: true`, and `uiMode`, `uiTabs`, `uiEdge`, `uiTabSize`, `uiTabPx`, `uiSideTabPx`, `uiFollow`, `uiPanePx`, `uiPaneMin`, `uiTabText` and `uiPages` with `layout: true`. Don't use them for your own settings. Each key holds one value, so use each key once in the whole panel.
 - `mode`, `tabs`, `tabSize`, `tabPx`, `sideTabPx`, `tabText`, `panePx`, `paneMin`, `panesFollowTabs`, `edge`, `columns`, `pages`, `search`, `logs`, `settings`, `storageKey` and `hotkey` are read once, in `create()`. `layout: true` lets the user change the layout ones. To change them from code, `destroy()` the panel and create a new one.
 - Labels, options and text are set as text, never parsed as HTML. There is no HTML option, so don't build markup strings.
 - Keep settings in one flat `state` object of booleans, numbers, strings and arrays (`multi`, `palette`). Do the work in `onChange`, plus once at startup for the restored values.
