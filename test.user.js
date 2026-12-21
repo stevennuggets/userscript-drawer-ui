@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         drawer-ui playground
 // @namespace    https://github.com/stevennuggets/userscript-drawer-ui
-// @version      1.31
+// @version      1.32
 // @downloadURL  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
 // @updateURL    https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
 // @description  Try every drawer-ui feature on any site. Click the "drawer-ui playground" pill (top right) or press \.
 // @match        *://*/*
 // @noframes
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v2.6.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v2.7.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -20,6 +20,7 @@
   const state = {
     on: true, amount: 40, choice: 'b', picks: ['x'], combo: 'Alt+Shift+KeyT', // Controls tab
     color: '#ff6b6b', palette: ['#1a9fff', '#3ecf8e', '#f5b942'], bold: false, size: 'm', // Colors tab
+    name: '', notes: '', // Text tab
   };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -44,6 +45,11 @@
         { type: 'multi', key: 'picks', disabled: (s) => !s.on, label: 'Multi-select (also needs the switch)', options: [['x', 'X'], ['y', 'Y'], ['z', 'Z']] },
         { type: 'hotkey', key: 'combo', label: 'Shortcut (click to rebind)', onPress: () => ui.toast('Your shortcut works', 'success') },
         { type: 'text', text: (s) => `Values: ${JSON.stringify({ on: s.on, amount: s.amount, choice: s.choice, picks: s.picks })}` },
+      ] },
+      { id: 'text', icon: '📝', title: 'Text', items: [
+        { type: 'textbox', key: 'name', label: 'Text box', placeholder: 'Type your name', max: 40 },
+        { type: 'textbox', key: 'notes', label: 'Big text box', placeholder: 'Several lines', rows: 4, live: false, info: 'live: false: applied when you leave the box, not on every key' },
+        { type: 'box', label: 'Box (like the log, shows any text)', text: (s) => `Hello ${s.name || 'stranger'}!\n\nYour notes:\n${s.notes || '(none yet)'}` },
       ] },
       { id: 'colors', icon: '🎨', title: 'Colors', items: [
         { type: 'color', key: 'color', label: 'One color', info: 'Pick it, or type a hex code like #f80' },

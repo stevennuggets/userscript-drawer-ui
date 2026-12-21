@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         drawer-ui example
 // @namespace    local.drawer-ui-example
-// @version      2.30
+// @version      2.31
 // @downloadURL  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/example.user.js
 // @updateURL    https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/example.user.js
 // @description  Shows every drawer-ui feature in a floating window. Press ` to open.
 // @match        https://example.com/*
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v2.6.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v2.7.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -65,6 +65,8 @@
       //   { type: 'palette', key, label, max }                   array of '#rrggbb'
       //   { type: 'row',    items: [...] }                       any controls side by side
       //   { type: 'button', label, onClick(ui, state), confirm } async onClick gets a spinner and ✓
+      //   { type: 'textbox', key, label, placeholder, rows }    string (rows: several lines)
+      //   { type: 'box',    label, text }                       dark box like the log, text or (state) => text
       //   { type: 'text',   text }                                note, or (state) => text
       // Any item can take disabled: true or (state) => boolean to grey it out.
       // Add the key's default to `state` above and do the work in onChange.
