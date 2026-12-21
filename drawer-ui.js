@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.7.0';
+  const VERSION = '2.8.0';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten.
@@ -240,7 +240,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     remove(k) { try { if (typeof GM_deleteValue === 'function') GM_deleteValue(k); localStorage.removeItem(k); } catch { /* blocked */ } },
   };
 
-  const KEYS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'keydown', 'keyup', 'wheel', 'contextmenu'];
+  const KEYS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'keydown', 'keypress', 'keyup', 'beforeinput', 'input', 'paste', 'copy', 'cut', 'touchstart', 'touchmove', 'touchend', 'wheel', 'contextmenu'];
   const LEVELS = ['info', 'warn', 'error', 'success'];
   const SYM = { Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/' };
   // A key combination is stored as 'Ctrl+Alt+Shift+Meta+<KeyboardEvent.code>' (modifiers optional, in that order)
@@ -277,25 +277,26 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
   // it must have the current value's type and fit the control. Returns the value to use, or undefined to keep the current one.
   function fit(it, cur, v) {
     if (it.type === 'select') return optOf(it, v, cur); // before the type check: '' (the placeholder) fits a number
+    if (it.type === 'textbox') return typeof v === 'string' ? v.slice(0, it.max || undefined) : v === cur ? v : undefined; // also when the default is null or a number
     if (typeof v !== typeof cur || Array.isArray(v) !== Array.isArray(cur)) return undefined;
     if (it.type === 'slider') return Number.isFinite(v) ? clamp(v, it.min ?? 0, it.max ?? 100) : undefined;
     if (it.type === 'multi') return v.filter((x) => isOpt(it, x));
     if (it.type === 'color') return hexOf(v) ?? undefined;
     if (it.type === 'palette') return v.map(hexOf).filter(Boolean);
-    if (it.type === 'textbox' && it.max) return v.slice(0, it.max);
     return v;
   }
 
   // layout: true adds a Layout tab for the panel's shape. Those options are fixed in create(), so a change builds the panel again.
   // [state key, create() option, its first-run value from the script's own options, control]
   const side = (s) => s.uiTabs === 'left' || s.uiTabs === 'right';
-  const tabsOf = (o) => (o.tabs === 'side' ? 'left' : ['bottom', 'left', 'right'].includes(o.tabs) ? o.tabs : 'top'); // 'side' is the old name for 'left'
+  const tabsOf = (o) => (['top', 'bottom', 'right'].includes(o.tabs) ? o.tabs : 'left'); // 'side' is the old name for 'left'
+  const tabSizeOf = (o) => (o.tabSize === 'fixed' ? 'fixed' : 'fill');
   const edgeOf = (o) => (['left', 'top', 'bottom'].includes(o.edge) ? o.edge : 'right');
   const LAYOUT = [
     ['uiMode', 'mode', (o) => (o.mode === 'float' ? 'float' : 'drawer'), { type: 'select', label: 'Panel', options: [['float', 'Floating window'], ['drawer', 'Slide-in drawer']] }],
     ['uiTabs', 'tabs', tabsOf, { type: 'select', label: 'Tab bar', options: [['left', 'Left'], ['top', 'Top'], ['right', 'Right'], ['bottom', 'Bottom']] }],
     ['uiEdge', 'edge', edgeOf, { type: 'select', label: 'Drawer slides in from', options: [['right', 'Right'], ['left', 'Left'], ['top', 'Top'], ['bottom', 'Bottom']], disabled: (s) => s.uiMode !== 'drawer' }],
-    ['uiTabSize', 'tabSize', (o) => (['fill', 'fixed'].includes(o.tabSize) ? o.tabSize : ['left', 'right'].includes(tabsOf(o)) ? 'fixed' : 'fill'), { type: 'select', label: 'Tab size', options: [['fill', 'Fill the bar'], ['fixed', 'Fixed']],
+    ['uiTabSize', 'tabSize', tabSizeOf, { type: 'select', label: 'Tab size', options: [['fill', 'Fill the bar'], ['fixed', 'Fixed']],
       info: 'Fill: tabs share the tab bar\'s width (or height on the side). Fixed: same size each. Tabs that don\'t fit scroll.' }],
     ['uiTabPx', 'tabPx', (o) => o.tabPx ?? 48, { type: 'slider', label: 'Fixed tab width, top/bottom bar (px)', min: 32, max: 480, step: 8, input: true, live: false, presets: [48, 160, 320], disabled: (s) => s.uiTabSize !== 'fixed' || side(s) }],
     ['uiSideTabPx', 'sideTabPx', (o) => o.sideTabPx ?? o.tabPx ?? 38, { type: 'slider', label: 'Fixed tab height, left/right bar (px)', min: 24, max: 240, step: 2, input: true, live: false, presets: [38, 60, 100], disabled: (s) => s.uiTabSize !== 'fixed' || !side(s) }],
@@ -335,8 +336,8 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     if (o.layout) builtin.push({ id: '_layout', icon: '🧩', title: 'Layout', items: LAYOUT_ITEMS });
     if (o.logs) builtin.push({ id: '_logs', icon: '📜', title: 'Logs', items: [{ type: 'log', label: 'Logs' }] });
     if (o.settings) {
-      state.uiTheme ??= o.theme || 'dark'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35; state.uiAccent ??= o.accent || '#1a9fff'; state.uiScale ??= o.scale || 100; state.uiRadius ??= o.radius ?? 2; state.uiReduceMotion ??= !!o.reduceMotion;
-      if (o.gamepad !== false) { state.uiPadFocus ??= o.padFocus === 'fill' ? 'fill' : 'ring'; state.uiPadTabs ??= o.padTabs !== false; }
+      state.uiTheme ??= o.theme || 'midnight'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35; state.uiAccent ??= o.accent || '#1a9fff'; state.uiScale ??= o.scale || 100; state.uiRadius ??= o.radius ?? 2; state.uiReduceMotion ??= !!o.reduceMotion;
+      if (o.gamepad !== false) { state.uiPadFocus ??= o.padFocus === 'ring' ? 'ring' : 'fill'; state.uiPadTabs ??= !!o.padTabs; }
       builtin.push({ id: '_settings', icon: '🛠️', title: 'Settings', items: [
         { type: 'select', key: 'uiTheme', label: 'Theme', options: [['dark', 'Dark'], ['light', 'Light'], ['midnight', 'Midnight (OLED)'], ['system', 'Follow system']] },
         { type: 'slider', key: 'uiScale', label: 'Size (DPI scale, %)', min: 50, max: 200, step: 5, input: true, live: false, presets: [100, 125, 150], format: (v) => `${v}%`, disabled: !zoomOK,
@@ -420,7 +421,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const q = h('input', { type: 'search', class: 'q', placeholder: 'Search…', 'aria-label': 'Search settings', oninput: () => { query = q.value.trim().toLowerCase(); body.scrollTop = 0; render(); } });
     const tabs = h('nav', { class: 'tabs', 'aria-label': 'Sections' }), body = h('div', { class: 'body' });
     const tabPos = tabsOf(o), edge = edgeOf(o); // edge: which screen edge the slide-in drawer comes from
-    const tabSize = o.tabSize === 'fixed' || o.tabSize === 'fill' ? o.tabSize : tabPos === 'left' || tabPos === 'right' ? 'fixed' : 'fill';
+    const tabSize = tabSizeOf(o);
     // panesFollowTabs: each side-by-side pane is as wide as its tab and sits under it (top/bottom tab bar only); the two rows scroll together
     const follow = !!o.panesFollowTabs && (tabPos === 'top' || tabPos === 'bottom');
     const main = h('div', { class: 'main' }, tabs, body); // following panes: the one scroller for the tab row and the pane row, so they move as one
@@ -432,7 +433,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     let onPad = false; // the last input came from a gamepad: the hints name its buttons
     let padAt = null; // { el, r, i }: the control the gamepad is on, its region (header, tabs, body) and place in it, to find it again after a redraw
     const setPad = (v) => { if (!v) padAt = null; if (v !== onPad) { onPad = v; markPad(); drawHints(); } };
-    const markPad = () => { if (onPad) host.dataset.onpad = (o.settings ? state.uiPadFocus : o.padFocus) === 'fill' ? 'fill' : 'ring'; else delete host.dataset.onpad; }; // how the control the pad is on looks
+    const markPad = () => { if (onPad) host.dataset.onpad = (o.settings ? state.uiPadFocus : o.padFocus) === 'ring' ? 'ring' : 'fill'; else delete host.dataset.onpad; }; // how the control the pad is on looks
     // aim: binds a floating window only takes while the user is at it (dimmed otherwise, see aimed() and padAimed())
     function drawHints() {
       if (!hints) return;
@@ -484,7 +485,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const still = () => !!(o.settings ? state.uiReduceMotion : o.reduceMotion) || reduced(); // the user's switch, or the system's
     function layout() {
       host.toggleAttribute('data-still', !!still());
-      host.dataset.theme = state.uiTheme || o.theme || 'dark';
+      host.dataset.theme = state.uiTheme || o.theme || 'midnight';
       host.style.zoom = zoom(); host.style.setProperty('--z', zoom()); // first: everything below measures the zoomed panel
       const accent = o.settings ? hexOf(state.uiAccent) : o.accent;
       if (accent) host.style.setProperty('--accent', accent);
@@ -555,7 +556,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (destroyed) return;
       const kept = [...toasts.children], snap = { values: values(), sections: open, page, open: isOpen, ...win };
       api.destroy();
-      create({ ...o0, state, _api: api, _saved: snap, _defaults: defaults, _known: known, _logs: logs, _padAt: padAt, _padDown: padDown });
+      create({ ...o0, state, status, _api: api, _saved: snap, _defaults: defaults, _known: known, _logs: logs, _padAt: padAt, _padDown: padDown });
       api.host.shadowRoot.querySelector('.toasts').append(...kept);
     }); };
     // Greyed out: an item with disabled: true or (state) => boolean is dimmed and can't be used (inert) while it's true.
@@ -672,8 +673,11 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         return h('div', { class: 'row col', title: it.info }, h('span', {}, it.label, tip(it)), box);
       }
       if (it.type === 'textbox') { // rows: several lines. live: false applies the text on Enter or when the box is left, not on every key
-        const t = h(it.rows ? 'textarea' : 'input', { type: it.rows ? null : 'text', class: 'txt', rows: it.rows, maxLength: it.max, placeholder: it.placeholder, value: String(v ?? ''), 'aria-label': it.label });
-        t.addEventListener(it.live === false ? 'change' : 'input', () => set(it, t.value));
+        const t = h(it.rows ? 'textarea' : 'input', { type: it.rows ? null : 'text', class: 'txt', 'data-key': it.key, rows: it.rows, maxLength: it.max, placeholder: it.placeholder, value: String(v ?? ''), 'aria-label': it.label });
+        // typed: text not applied yet. On blur too: after a redraw put the text back (see render()), the browser sends no 'change' for it
+        const apply = () => { if (t.typed && !drawing) { t.typed = false; set(it, t.value); } };
+        t.addEventListener('input', () => { t.typed = true; if (it.live !== false) apply(); });
+        for (const ev of ['change', 'blur']) t.addEventListener(ev, apply);
         return h('label', { class: 'row col', title: it.info }, h('span', {}, it.label, tip(it)), t);
       }
       const filled = (el) => { if (typeof it.text === 'function') texts.push([el, it]); else el.textContent = it.text ?? ''; return el; }; // functions: retext(), at the end of render()
@@ -684,7 +688,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         logList = list;
         requestAnimationFrame(() => (list.scrollTop = list.scrollHeight));
         return [h('div', { class: 'pad logbar' },
-          h('input', { type: 'search', class: 'q', placeholder: 'Filter logs…', 'aria-label': 'Filter logs', value: logFilter, oninput: (e) => {
+          h('input', { type: 'search', class: 'q', 'data-key': '_logs', placeholder: 'Filter logs…', 'aria-label': 'Filter logs', value: logFilter, oninput: (e) => {
             logFilter = e.target.value.toLowerCase(); list.replaceChildren(...logs.filter(logMatch).map(logRow));
           } }),
           h('button', { type: 'button', class: 'mini', onclick: () => copyText([versionLabel, ...logs.map(logText)].join('\n')).catch((err) => api.toast(`Copy failed: ${err.message}`, 'error')) }, 'Copy'), // first: a gamepad lands here, and a quick A must not clear the log
@@ -753,7 +757,9 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (d && !(follow && cols())) tabs[side ? 'scrollTop' : 'scrollLeft'] += d / z; // following panes: the bar scrolls with the panes
     };
     const hit = (it) => (it.type === 'row' ? (it.items || []).some(hit) : null) || [it.label, typeof it.text === 'string' && it.text].some((x) => x && String(x).toLowerCase().includes(query));
+    let drawing = false; // render() is replacing the controls: a box that loses the focus to that wasn't left by the user
     function render() {
+      const typing = body.contains(sh.activeElement) && sh.activeElement.dataset.key ? sh.activeElement : null;
       refresh();
       gates = []; texts = [];
       const scroll = body.scrollTop, scrollX = body.scrollLeft, all = secs();
@@ -793,13 +799,21 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
           d.addEventListener('toggle', () => { open[s.id] = d.open; save(); });
           return d;
         });
+      const sel = typing && [typing.selectionStart, typing.selectionEnd, typing.scrollTop];
+      drawing = true;
       body.replaceChildren(...[top.length ? h('div', { class: 'card' }, top.map(control)) : null, ...cards].filter(Boolean));
+      drawing = false;
       regate();
       if (query && !body.children.length) body.append(h('div', { class: 'empty' }, 'No matches'));
+      const box = typing && [...body.querySelectorAll('[data-key]')].find((e) => e.dataset.key === typing.dataset.key);
+      if (box) { // the user is typing in it: keep the text, the cursor and the focus
+        if (typing.typed) { box.value = typing.value; box.typed = true; }
+        box.focus({ preventScroll: true }); box.setSelectionRange(sel[0], sel[1]); box.scrollTop = sel[2];
+      }
       body.scrollTop = scroll; body.scrollLeft = scrollX; // (.main keeps its own scroll: its children stay)
       markTab();
     }
-    function show(v) {
+    function show(v, quiet) { // quiet: a layout rebuild, nothing opened or closed
       if (destroyed) return;
       isOpen = v; save();
       if (!v) { cancelModal(); stopRecording(); padAt = null; }
@@ -809,23 +823,23 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (v && float) place(drawer, win.pos); // the screen may have shrunk since
       markTab();
       if (!v && sh.activeElement) sh.activeElement.blur(); // keys go back to the page
-      o.onToggle?.(v, api);
+      if (!quiet) o.onToggle?.(v, api);
     }
 
     // --- events ---
     body.addEventListener('scroll', markTab, { passive: true });
     main.addEventListener('scroll', markTab, { passive: true }); // following panes scroll here
     // the mouse wheel scrolls sideways where the content only scrolls sideways: a top/bottom tab bar, and the side-by-side
-    // panes (over a gap, over a pane with nothing to scroll up or down, or anywhere with Ctrl held; a longer pane scrolls down first)
+    // panes (over a gap, over a pane with nothing to scroll up or down, or anywhere with Ctrl held; a longer pane, log or box scrolls down first)
     const tall = (c) => c && c.scrollHeight > c.clientHeight + 1;
     for (const el of [tabs, body]) el.addEventListener('wheel', (e) => {
       const sc = follow && cols() ? main : el; // following panes: both rows scroll together in .main
-      if ((el === tabs && (tabPos === 'left' || tabPos === 'right')) || (el === body && (!cols() || (!e.ctrlKey && tall(e.target.closest('.card'))))) || sc.scrollWidth <= sc.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      if ((el === tabs && (tabPos === 'left' || tabPos === 'right')) || (el === body && (!cols() || (!e.ctrlKey && (tall(e.target.closest('.log,textarea')) || tall(e.target.closest('.card')))))) || sc.scrollWidth <= sc.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
       e.preventDefault(); sc.scrollLeft += e.deltaY;
     }, { passive: false });
     drawer.addEventListener('keydown', (e) => { if (e.key === 'Escape') api.close(); }); // from a text box in the panel; onKey does the rest
     // The page (often a game) must not see clicks, keys or scrolls aimed at the drawer.
-    for (const ev of KEYS) host.addEventListener(ev, (e) => e.stopPropagation());
+    for (const ev of KEYS) host.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
     const modal = () => sh.querySelector('.modal');
     const cancelModal = () => { const m = modal(); m?.querySelector('.no').click(); return !!m; }; // its Cancel button
     // buttons: [text, value, class]. Resolves to the pressed button's value; the class 'no' marks Cancel.
@@ -902,7 +916,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     const PAD = { 0: () => isOpen && padAimed() && padPress(), 1: padBack, 4: () => padTab(-1), 5: () => padTab(1),
       8: () => { if (isOpen) api.close(); else if (document.querySelector('[data-drawer-ui][data-pad]') === host) { api.open(); padFocus(padFirst()); } } };
     // What the pad can stand on. Not the small number and hex boxes (nothing to type with) or a palette's small × (Remove is in the color editor).
-    const padTabs = () => (o.settings ? state.uiPadTabs : o.padTabs) !== false;
+    const padTabs = () => !!(o.settings ? state.uiPadTabs : o.padTabs);
     const navs = () => [...(modal() || drawer).querySelectorAll('button,summary,select,input,.log,.txt')].filter((e) => !e.disabled && (e.matches('.txt') || !/^(text|number|search|file)$/.test(e.type)) && !e.matches('.x') && (padTabs() || !tabs.contains(e)) && !e.closest('[inert]') && e.getClientRects().length && (e.checkVisibility?.() ?? true));
     const padFirst = () => { const n = navs(); return n.find((e) => body.contains(e)) || n[0]; };
     const regions = [head, tabs, body], regionOf = (e) => regions.findIndex((r) => r.contains(e));
@@ -1043,7 +1057,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     render();
     document.documentElement.append(host);
     layout();
-    show(isOpen);
+    show(isOpen, !!o._saved);
     if (o._padAt) { setPad(true); padAt = o._padAt; padRestore(); } // rebuilt from the Layout tab with a gamepad
     return api;
   }

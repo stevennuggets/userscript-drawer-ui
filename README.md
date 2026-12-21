@@ -3,12 +3,12 @@
 A settings panel for userscripts. One file, no dependencies, one global: `DrawerUI`.
 
 - **Two shapes:** a drawer that slides in from the right over a dimmed page (default; `edge` picks left, top or bottom instead, and you drag its inner edge to resize it), or a floating window (`mode: 'float'`). You drag the window by its header and resize it from the corner. It can minimize to its title bar or fade while you aren't hovering over it, and it remembers where you left it. Either shape has a ⛶ fullscreen button. The open/close pill can also be dragged.
-- **Look:** flat and boxy, like a console's big-screen UI: dark slate panels, 1px borders, corners of 4px or less, no blur or heavy shadows, uppercase section labels, and a white focus ring plus a brighter background on whatever the mouse, keyboard or controller is on. The older rounded, glassy look is on the `legacy` branch (up to v1.17.0).
+- **Look:** flat and boxy, like a console's big-screen UI: black panels (or dark slate, or light), 1px borders, corners of 4px or less, no blur or heavy shadows, uppercase section labels, and a white focus ring plus a brighter background on whatever the mouse, keyboard or controller is on. The older rounded, glassy look is on the `legacy` branch (up to v1.17.0).
 - **Controls:** square switches, text boxes, dark boxes for longer output, sliders (optionally with a number box), dropdowns, multi-select chips, color pickers and palette editors, key-combination recorders, and buttons that show a spinner, ✓ or ✕.
 - **Layout:** controls stacked or side by side (`row`), an icon tab bar (top, bottom or side), a built-in Layout tab where users pick the panel's shape, one long scrolling list or one page per tab, and a search box that filters controls by name.
 - **Extras:** a Logs tab (timestamps, levels, filter, clear, copy), stacking toast notifications, Dark / Light / Midnight / Follow-system themes, export / import / reset of settings, and userscript-manager menu commands.
 
-It renders inside a shadow root, so the page's CSS can't restyle it and its CSS can't touch the page. Clicks, keys and scrolls inside it don't reach the page, which matters on game sites. It re-attaches itself if a single-page app wipes the document.
+It renders inside a shadow root, so the page's CSS can't restyle it and its CSS can't touch the page. Clicks, touches, typing, pasting and scrolls inside it don't bubble up to the page, which matters on game sites. It re-attaches itself if a single-page app wipes the document.
 
 Settings are saved with `GM_getValue` / `GM_setValue` when the script `@grant`s them, else in the page's `localStorage`.
 
@@ -67,19 +67,19 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `tabKeys: false` | Turns off Q / E. By default, while the panel is open, Q and E switch to the previous / next tab (wrapping around; with side-by-side panes, past the panes on screen), and the page doesn't get them. A floating window takes them only while the mouse is over it or it has focus, so a game under it keeps Q / E. Not while typing in a text field, and not when a `hotkey` control uses that key. |
 | `gamepad: false` | Turns off the gamepad binds. By default, on a controller with the standard layout (Xbox-style): View (Back) opens and closes the panel. The D-pad or left stick moves between controls, A presses a button, flips a switch or picks the next dropdown option, left / right changes a slider or dropdown, up / down scrolls the log or a `box` and moves on at its end, LB / RB switch to the previous / next tab, and B cancels a question or closes the panel. A on a color opens a small editor with hue, saturation and lightness sliders (and Remove, for a palette color). It can stand on a `textbox`, but typing needs a keyboard. A floating window listens only while it has focus, so a game under it keeps the pad: View gives it focus when it opens it (press it twice if the window is already open). Controllers without the standard layout, like wheels, are ignored. With several panels on the page, View opens only the first one that supports the gamepad and closes any that are open. The page still sees those buttons, so a game that uses View gets both. Sites that block gamepads just turn this off. |
 | `reduceMotion: true` | No animations: no slides, fades, spinner or smooth scrolling. Always so when the system asks for reduced motion. With `settings: true` it's only the first-run value; the user changes it with the Reduce motion switch. |
-| `padFocus` | How the control the gamepad is on looks: `'ring'` (default, a white outline) or `'fill'` (the button, or a switch's, slider's or dropdown's whole row, filled with the accent color). Both fade in from white on every move. With `settings: true` it's only the first-run value; the user changes it with "Gamepad highlight". |
-| `padTabs: false` | The D-pad and stick skip the tab bar; LB / RB still switch tabs. With `settings: true` it's only the first-run value; the user changes it with "Gamepad can move onto the tabs". |
+| `padFocus` | How the control the gamepad is on looks: `'fill'` (default: the button, or a switch's, slider's or dropdown's whole row, filled with the accent color) or `'ring'` (a white outline). Both fade in from white on every move. With `settings: true` it's only the first-run value; the user changes it with "Gamepad highlight". |
+| `padTabs: true` | The D-pad and stick can move onto the tab bar. By default they skip it, and LB / RB switch tabs. With `settings: true` it's only the first-run value; the user changes it with "Gamepad can move onto the tabs". |
 | `hints: false` | Hides the button hints. By default a bar at the bottom of the panel shows what the buttons do (Q / E, Esc and the panel hotkey), and switches to the D-pad, A, LB / RB, B and View once a gamepad button is pressed, and back on the next key press. In a floating window, hints for buttons it isn't listening to right now are dimmed. |
 | `open` | Start open (first run only when `storageKey` is set). |
 | `onToggle(isOpen, ui)` | Called when it opens or closes. |
 | `status` | Gray line under the title; change it with `ui.setStatus()`. |
-| `tabs` | Where the tab bar sits: `'top'` (default), `'bottom'`, `'left'` or `'right'`. Left and right show a column of icons. `'side'` still works and means `'left'`. Tabs that don't fit scroll, with a thin scrollbar (the mouse wheel scrolls a top or bottom bar sideways). |
-| `tabSize` | `'fill'`: tabs share the bar's width, or its height on the left or right (default for top and bottom). `'fixed'`: every tab is the same small size (default for left and right). |
-| `tabPx` / `sideTabPx` | Size of a fixed tab in px, 24–600. `tabPx`: its width in a top or bottom bar (default 48). `sideTabPx`: its height in a left or right bar (default 38). Without `sideTabPx`, `tabPx` sets both. |
+| `tabs` | Where the tab bar sits: `'left'` (default), `'top'`, `'right'` or `'bottom'`. Left and right show a column of icons. `'side'` still works and means `'left'`. Tabs that don't fit scroll, with a thin scrollbar (the mouse wheel scrolls a top or bottom bar sideways). |
+| `tabSize` | `'fill'`: tabs share the bar's width, or its height on the left or right (default). `'fixed'`: every tab is the same small size. |
+| `tabPx` / `sideTabPx` | Size of a fixed tab in px, 24–600; needs `tabSize: 'fixed'`. `tabPx`: its width in a top or bottom bar (default 48). `sideTabPx`: its height in a left or right bar (default 38). Without `sideTabPx`, `tabPx` sets both. |
 | `tabText: true` | Show each section's name next to its icon in tabs wide enough for it (about 96 px or wider); narrower tabs keep just the icon. |
 | `panePx` | Width of every side-by-side pane in px (120–1200), while `tabSize` is `'fixed'` and `panesFollowTabs` is off. |
 | `paneMin` | Side-by-side panes are never narrower than this, in px (120–1200, default 280). Following panes (and their tabs) respect it too. |
-| `panesFollowTabs: true` | With side-by-side panes (see `columns`) and the tab bar on top or bottom: every pane is as wide as its tab and sits right under it, like column headers, and the tab bar and panes are one scrolling row with one scrollbar, so they always move together. With `tabSize: 'fixed'` the panes are `tabPx` wide; with `'fill'`, tabs and panes share the width evenly (280 px or wider each). |
+| `panesFollowTabs: true` | With side-by-side panes (see `columns`) and `tabs: 'top'` or `'bottom'`: every pane is as wide as its tab and sits right under it, like column headers, and the tab bar and panes are one scrolling row with one scrollbar, so they always move together. With `tabSize: 'fixed'` the panes are `tabPx` wide; with `'fill'`, tabs and panes share the width evenly (280 px or wider each). |
 | `edge` | Which screen edge the slide-in drawer comes from: `'right'` (default), `'left'`, `'top'` or `'bottom'`. Top and bottom drawers span the screen width, start at 75% of the screen height and are resized in height, and show every section side by side (see `columns`). Ignored with `mode: 'float'`. |
 | `columns` | Show every section at once as side-by-side panes, each with its own header and scrolling, that scroll left and right when they don't fit (280 px or wider each). A tab button brings its pane into view, and every pane on screen has its tab lit. To scroll the panes sideways: Ctrl+wheel anywhere over them (instead of zooming the page), the mouse wheel over a gap or over a pane with nothing to scroll up or down (a longer pane scrolls down first), Shift+wheel, a trackpad, or the scrollbar. Default: on in a top or bottom drawer and in fullscreen, off otherwise. `true` or `false` forces it. While it's on, `pages` has no effect. |
 | `pages: true` | Show one section at a time: a tab switches to its section (remembered with `storageKey`) instead of scrolling to it. |
@@ -88,7 +88,7 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `search: true` | Search box that filters controls by label. A section whose title matches shows all its controls. |
 | `logs: true` | Adds a Logs tab. Write to it with `ui.log()`. It shows the script's name and version (from the userscript manager's `GM_info`, which needs no `@grant`) and the library version, and Copy puts that line first, so pasted logs in a bug report say which versions they came from. |
 | `settings: true` | Adds a Settings tab with the theme, a recorder to rebind the panel hotkey, the fade opacity (float mode), and Export (.json download), Copy to clipboard, Import (.json) and Reset to defaults (asks first). It also has an accent-color picker, a Corner radius slider (0–12 px, presets 0 / 2 / 6) and a Size (DPI scale) slider, 50–200%, that makes the whole panel bigger or smaller. It has 100% / 125% / 150% preset buttons and applies a dragged value when you let go, so the panel doesn't jump while you drag. It stores `uiTheme`, `uiAccent`, `uiRadius`, `uiScale`, `uiReduceMotion`, `uiHotkey`, `uiPadFocus`, `uiPadTabs` and `uiOpacity` in `state`. |
-| `theme` | `'dark'` (default), `'light'`, `'midnight'` or `'system'`. With `settings: true` this is only the first-run choice. |
+| `theme` | `'midnight'` (default, black), `'dark'`, `'light'` or `'system'`. With `settings: true` this is only the first-run choice. |
 | `onUrlChange(url, ui)` | Called when the URL changes without a page load (single-page apps). Checked twice a second. |
 | `menu: false` | Don't add "Toggle …" and "Reset … position" to the userscript manager's menu (only added when the script grants `GM_registerMenuCommand`). |
 | `scale` | Panel size in percent, 50–200 (default 100). It scales the drawer or window, the pill, notifications and dialogs together, like display scaling. With `settings: true` it's only the first-run value, and the user changes it with the Size slider. Needs CSS `zoom`, which every current browser has; Firefox only from version 126. |
@@ -149,6 +149,7 @@ Write a userscript (Violentmonkey/Tampermonkey) that uses the drawer-ui library 
 First read https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/README.md, mainly the "For AI assistants" section.
 - Start from its starter template and keep the @require line exactly as the template has it.
 - Keep `layout: true, logs: true, settings: true`, so I can change the panel's shape, theme and size.
+- Don't set `mode`, `edge`, `tabs`, `tabSize`, `theme`, `padFocus` or `padTabs` in create(): I want the library's default look.
 - Follow every rule in its Rules list: `layout: true`, its own storageKey and hotkey, one flat `state` object, grey out dependent settings with `disabled`, call apply() at startup and on change.
 - Put every option the script has in the panel, each with a sensible default.
 - Give me the whole script in one code block.
@@ -168,7 +169,8 @@ First read https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/
 - Raise @version, or my userscript manager won't offer the update.
 - Don't lose my saved settings: keep @name, @namespace, storageKey, and every key and default in `state` as they are. Only rename a key if it clashes with one of the panel's own `ui...` keys, and tell me if you do.
 - Turn on `layout: true, logs: true, settings: true` if they're missing, and add any @grant lines the template has and my script doesn't.
-- If the script has its own Layout tab, or its own controls for the panel's theme, size or hotkey, remove them and the code that rebuilds the panel for them: the built-in tabs do that now. Pass their old defaults to create() as options.
+- If the script has its own Layout tab, or its own controls for the panel's theme, size or hotkey, remove them and the code that rebuilds the panel for them: the built-in tabs do that now. Pass its old default hotkey and size to create() as `hotkey` and `scale`.
+- Use the library's default look: remove `mode`, `edge`, `tabs`, `tabSize`, `theme`, `padFocus` and `padTabs` from create() if the script sets them.
 - Fix anything that breaks the README's Rules list.
 - Don't change what the script does on the page.
 - Give me the whole script in one code block, then a short list of what you changed and anything I have to set again.
@@ -202,7 +204,7 @@ My script:
 
   const ui = DrawerUI.create({
     title: 'My script',
-    mode: 'float', tabs: 'left', pages: true, // first-run layout; the user changes it in the Layout tab
+    pages: true, // one page per tab. The rest of the look is the library's default; the user changes it in the Layout and Settings tabs
     layout: true, search: true, logs: true, settings: true,
     hotkey: 'F8',          // pick one no other script on the same sites uses
     storageKey: 'my-script', // unique per script
@@ -248,12 +250,14 @@ My script:
 
 - A script people install from a link needs `@downloadURL` and `@updateURL` set to that link (the playground and example have them). Without them, a copy installed by pasting or from a file never updates: Violentmonkey says "no update found". Bump `@version` with every change, or no update is offered.
 - Every script gets `layout: true` along with `settings: true`, so users can pick the panel's shape themselves. Leave it out only if the user asks for a fixed layout. Don't build your own Layout tab.
+- Leave `mode`, `edge`, `tabs`, `tabSize`, `theme`, `padFocus` or `padTabs` out of `create()` unless the user asks for another look. The default is a midnight drawer from the right, with tabs down the left that fill the bar, and a gamepad highlight filled with the accent color that skips the tabs.
 - Every script needs its own `storageKey` and its own `hotkey`. Two scripts on one site with the same hotkey open together. The playground uses `\` and the example uses `` ` ``.
 - Keys starting with `ui` belong to the panel: `uiTheme`, `uiAccent`, `uiRadius`, `uiScale`, `uiReduceMotion`, `uiHotkey`, `uiPadFocus`, `uiPadTabs` and `uiOpacity` with `settings: true`, and `uiMode`, `uiTabs`, `uiEdge`, `uiTabSize`, `uiTabPx`, `uiSideTabPx`, `uiFollow`, `uiPanePx`, `uiPaneMin`, `uiTabText` and `uiPages` with `layout: true`. Don't use them for your own settings. Each key holds one value, so use each key once in the whole panel.
 - `mode`, `tabs`, `tabSize`, `tabPx`, `sideTabPx`, `tabText`, `panePx`, `paneMin`, `panesFollowTabs`, `edge`, `columns`, `pages`, `search`, `logs`, `settings`, `storageKey` and `hotkey` are read once, in `create()`. `layout: true` lets the user change the layout ones. To change them from code, `destroy()` the panel and create a new one.
 - Labels, options and text are set as text, never parsed as HTML. There is no HTML option, so don't build markup strings.
 - Keep settings in one flat `state` object of booleans, numbers, strings and arrays (`multi`, `palette`). Do the work in `onChange`, plus once at startup for the restored values.
 - Saved and imported values are checked against each control (slider range, dropdown options, hex colors), so don't validate them again. Do validate anything your script reads from the page.
+- Don't use a `textbox` for passwords, API keys or other secrets: the site's own code can read what's in the panel, and without the `@grant` lines the saved copy too.
 - Grey out settings that only matter when another is on with `disabled: (s) => …`, instead of hiding them.
 - Don't query the panel with `document.querySelector`: it lives in `ui.host.shadowRoot`. Read `ui.host` fresh each time, because a Layout change replaces it.
 - After changing `state` from code, call `ui.render()`: it saves and redraws. Controls added to `sections` later also need a `ui.render()`.

@@ -125,7 +125,7 @@ resetBtn.click(); await tick(); ok('reset asks first', $5('.modal'));
 [...s5.querySelectorAll('.modal .mini')].find((b) => b.textContent === 'Cancel').click(); await tick();
 ok('cancel keeps settings', !$5('.modal') && st.every === 1000);
 resetBtn.click(); await tick(); $5('.modal .danger').click(); await tick();
-ok('reset restores defaults and layout', st.every === 500 && st.picks.join() === 'a' && st.uiTheme === 'dark' && !saved5().pos && $5('.drawer').style.left === '');
+ok('reset restores defaults and layout', st.every === 500 && st.picks.join() === 'a' && st.uiTheme === 'midnight' && !saved5().pos && $5('.drawer').style.left === '');
 kd('Backquote'); ok('panel hotkey works with settings on', !ui5.isOpen());
 const ui6 = DrawerUI.create({ title: 'Second', mode: 'float', open: true, items: [{ type: 'toggle', key: 'z', label: 'Z' }] });
 const pill = (u) => u.host.shadowRoot.querySelector('.handle').getBoundingClientRect(), win = (u) => u.host.shadowRoot.querySelector('.drawer').getBoundingClientRect();
@@ -308,7 +308,7 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
 { const u = DrawerUI.create({ title: 'Rad', radius: 6, open: true, sections: many(2) }), x = u.host.shadowRoot;
   ok('radius rounds controls by it, cards 1.5x', getComputedStyle(x.querySelector('.tab')).borderTopLeftRadius === '6px' && getComputedStyle(x.querySelector('.card')).borderTopLeftRadius === '9px'); u.destroy(); }
 { // too many tabs: the bar scrolls sideways, and the picked tab is kept in view
-  const u = DrawerUI.create({ title: 'Many', pages: true, open: true, sections: many(14) }), x = u.host.shadowRoot, t = x.querySelector('.tabs');
+  const u = DrawerUI.create({ title: 'Many', tabs: 'top', pages: true, open: true, sections: many(14) }), x = u.host.shadowRoot, t = x.querySelector('.tabs');
   ok('too many top tabs scroll left/right instead of squeezing', t.scrollWidth > t.clientWidth && rects(x, '.tab').every((r) => r.width >= 47.5));
   x.querySelector('.tab[data-id=s13]').click();
   const tb = x.querySelector('.tab[data-id=s13]').getBoundingClientRect(), tr = t.getBoundingClientRect();
@@ -324,31 +324,37 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   ok('too many side tabs scroll up/down, and the picked one is scrolled into view', t.scrollHeight > t.clientHeight && t.scrollTop > 0 && tb.top >= tr.top - 0.5 && tb.bottom <= tr.bottom + 0.5);
   u.destroy();
 }
+{ // the look a script gets without asking for one, also as the first-run values of the Layout and Settings tabs
+  const st = {}, a = DrawerUI.create({ title: 'Def', open: true, sections: many(2) }), b = DrawerUI.create({ title: 'DefTabs', open: true, layout: true, settings: true, state: st, sections: many(2) });
+  const same = [a, b].every((u) => u.host.shadowRoot.querySelector('.drawer').matches('.t-left.ts-fill.e-right:not(.float)') && u.host.dataset.theme === 'midnight');
+  ok('defaults: right drawer, tabs on the left filling the bar, midnight, filled pad highlight, pad skips the tabs', same && [st.uiMode, st.uiEdge, st.uiTabs, st.uiTabSize, st.uiTheme, st.uiPadFocus, st.uiPadTabs].join() === 'drawer,right,left,fill,midnight,fill,false');
+  a.destroy(); b.destroy();
+}
 { // tabSize
   const w = (o) => { const u = DrawerUI.create({ title: 'S', open: true, sections: many(2), ...o }), r = rects(u.host.shadowRoot, '.tab'); u.destroy(); return r; };
-  const fill = w({}), fixed = w({ tabSize: 'fixed' }), sideFixed = w({ tabs: 'left' }), sideFill = w({ tabs: 'left', tabSize: 'fill' });
+  const fill = w({ tabs: 'top' }), fixed = w({ tabs: 'top', tabSize: 'fixed' }), sideFixed = w({ tabSize: 'fixed' }), sideFill = w({});
   ok('tabSize: top tabs fill the bar by default, or are 48px with fixed', fill[0].width > 100 && Math.round(fixed[0].width) === 48);
-  ok('tabSize: side tabs are 38px tall by default, or fill the height with fill', Math.round(sideFixed[0].height) === 38 && sideFill[0].height > 100);
+  ok('tabSize: side tabs fill the height by default, or are 38px tall with fixed', Math.round(sideFixed[0].height) === 38 && sideFill[0].height > 100);
 }
 { // tabPx and panesFollowTabs
   const w = (o) => { const u = DrawerUI.create({ title: 'P', open: true, sections: many(3), ...o }), r = rects(u.host.shadowRoot, '.tab'); u.destroy(); return r; };
-  ok('tabPx sets a fixed tab\'s width, or its height in a side bar', Math.round(w({ tabSize: 'fixed', tabPx: 120 })[0].width) === 120 && Math.round(w({ tabs: 'left', tabPx: 60 })[0].height) === 60);
+  ok('tabPx sets a fixed tab\'s width, or its height in a side bar', Math.round(w({ tabs: 'top', tabSize: 'fixed', tabPx: 120 })[0].width) === 120 && Math.round(w({ tabSize: 'fixed', tabPx: 60 })[0].height) === 60);
   const lined = (x) => { const t = rects(x, '.tab'), c = rects(x, '.body > .card'); return t.length === c.length && t.every((r, i) => Math.abs(r.left - c[i].left) < 1 && Math.abs(r.width - c[i].width) < 1); };
-  const u = DrawerUI.create({ title: 'F', edge: 'bottom', tabSize: 'fixed', tabPx: 300, panesFollowTabs: true, open: true, sections: many(8) }), x = u.host.shadowRoot, b = x.querySelector('.body'), t = x.querySelector('.tabs');
+  const u = DrawerUI.create({ title: 'F', tabs: 'top', edge: 'bottom', tabSize: 'fixed', tabPx: 300, panesFollowTabs: true, open: true, sections: many(8) }), x = u.host.shadowRoot, b = x.querySelector('.body'), t = x.querySelector('.tabs');
   ok('panesFollowTabs: every pane is as wide as its tab and sits under it', lined(x) && Math.round(rects(x, '.body > .card')[0].width) === 300);
   const mn = x.querySelector('.main'); mn.scrollLeft = 700;
   ok('panesFollowTabs: tabs and panes are one scrolling row, so they always move together', mn.scrollLeft > 0 && b.scrollLeft === 0 && t.scrollLeft === 0 && lined(x));
   mn.scrollLeft = 0; t.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, bubbles: true, cancelable: true }));
   ok('panesFollowTabs: the wheel over the tab bar scrolls both', mn.scrollLeft > 0 && lined(x));
   u.destroy();
-  const u2 = DrawerUI.create({ title: 'F2', edge: 'top', panesFollowTabs: true, open: true, sections: many(3) }), x2 = u2.host.shadowRoot;
+  const u2 = DrawerUI.create({ title: 'F2', tabs: 'top', edge: 'top', panesFollowTabs: true, open: true, sections: many(3) }), x2 = u2.host.shadowRoot;
   ok('panesFollowTabs with fill tabs: tabs and panes share the width evenly', lined(x2) && Math.abs(rects(x2, '.tab')[0].width - rects(x2, '.tab')[2].width) < 1);
   u2.destroy();
   const u3 = DrawerUI.create({ title: 'F3', edge: 'top', tabs: 'left', panesFollowTabs: true, open: true, sections: many(3) });
   ok('panesFollowTabs has no effect with a side tab bar', !u3.host.shadowRoot.querySelector('.follow')); u3.destroy();
 }
 { // panePx, paneMin, tabText
-  const pw = (o) => { const u = DrawerUI.create({ title: 'PW', edge: 'top', open: true, sections: many(2), ...o }), x = u.host.shadowRoot, r = { c: rects(x, '.body > .card'), t: rects(x, '.tab'), b: x.querySelector('.body') }; r.over = r.b.scrollWidth > r.b.clientWidth; u.destroy(); return r; };
+  const pw = (o) => { const u = DrawerUI.create({ title: 'PW', tabs: 'top', edge: 'top', open: true, sections: many(2), ...o }), x = u.host.shadowRoot, r = { c: rects(x, '.body > .card'), t: rects(x, '.tab'), b: x.querySelector('.body') }; r.over = r.b.scrollWidth > r.b.clientWidth; u.destroy(); return r; };
   ok('panePx sets the pane width when tabs are fixed', pw({ tabSize: 'fixed', panePx: 400 }).c.every((r) => Math.round(r.width) === 400));
   ok('panePx has no effect with fill tabs', pw({ panePx: 400 }).c.every((r) => Math.round(r.width) !== 400));
   const mn = pw({ paneMin: 800 }); // wider than half of any test window
@@ -356,7 +362,7 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   const f = pw({ tabSize: 'fixed', tabPx: 120, panesFollowTabs: true });
   ok('following panes respect paneMin (280 by default), and their tabs grow with them', f.c.every((r, i) => Math.round(r.width) === 280 && Math.abs(f.t[i].width - r.width) < 1 && Math.abs(f.t[i].left - r.left) < 1));
   const tx = (o) => { const u = DrawerUI.create({ title: 'TX', open: true, tabText: true, sections: many(2), ...o }), l = u.host.shadowRoot.querySelector('.tab .tl'), v = [l.offsetWidth > 0, l.textContent]; u.destroy(); return v; };
-  const wide = tx({}), narrow = tx({ tabs: 'left' }), off = DrawerUI.create({ title: 'TX0', sections: many(2) });
+  const wide = tx({ tabs: 'top' }), narrow = tx({}), off = DrawerUI.create({ title: 'TX0', sections: many(2) });
   ok('tabText shows the name in tabs wide enough for it, not in narrow ones', wide[0] && wide[1] === 'Section 0' && !narrow[0]);
   ok('no tabText: tabs hold only the icon', !off.host.shadowRoot.querySelector('.tl')); off.destroy();
 }
@@ -443,6 +449,32 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   u.importSettings({ name: 'much too long' }); ok('textbox: an import is cut to max', st.name === 'much ' && x.querySelector('input.txt').value === 'much ');
   u.destroy();
 }
+{ // typing survives a redraw
+  const st = {}, calls = [], u = DrawerUI.create({ title: 'Type', open: true, state: st, onChange: (k, v, s, ui) => { calls.push(k + '=' + v); ui.render(); }, items: [{ type: 'textbox', key: 'n', label: 'N' }, { type: 'textbox', key: 'l', label: 'L', rows: 2, live: false }] });
+  const x = u.host.shadowRoot, box = (k) => x.querySelector(`.txt[data-key=${k}]`), type = (k, v) => { box(k).value = v; box(k).setSelectionRange(1, 1); box(k).dispatchEvent(new Event('input', { bubbles: true, composed: true })); };
+  box('n').focus(); type('n', 'Ann'); ok('textbox: keeps the focus and cursor when onChange redraws', x.activeElement === box('n') && box('n').value === 'Ann' && box('n').selectionStart === 1);
+  box('l').focus(); type('l', 'half'); u.render(); u.render(); const kept = x.activeElement === box('l') && box('l').value === 'half' && !st.l;
+  box('l').blur(); ok('textbox live: false: a redraw keeps the typed text, and leaving the box applies it once', kept && st.l === 'half' && calls.join() === 'n=Ann,l=half');
+  box('n').focus(); st.n = 'from code'; u.render(); box('n').blur(); ok('textbox: a value set from code shows, also in a focused box', st.n === 'from code' && box('n').value === 'from code');
+  const got = [], evs = ['keypress', 'input', 'paste', 'touchstart'], spy = (e) => got.push(e.type); for (const e of evs) document.addEventListener(e, spy);
+  for (const e of evs) box('n').dispatchEvent(new Event(e, { bubbles: true, composed: true })); for (const e of evs) document.removeEventListener(e, spy);
+  ok('typing, pasting and touches in the panel do not reach the page', !got.length); u.destroy();
+}
+{ // a text box whose default isn't text
+  const again = (d) => { localStorage.removeItem('drawer-ui-test23'); const mk = (st) => DrawerUI.create({ title: 'Null', storageKey: 'drawer-ui-test23', state: st, items: [{ type: 'textbox', key: 'n', label: 'N' }] });
+    const u = mk({ n: d }), t = u.host.shadowRoot.querySelector('.txt'); t.value = 'typed'; t.dispatchEvent(new Event('input')); u.destroy(); const b = { n: d }; mk(b).destroy(); return b.n; };
+  ok('textbox: saved text comes back also when the default is null or a number', again(null) === 'typed' && again(5) === 'typed');
+}
+{ // the wheel over a long box in side-by-side panes
+  const u = DrawerUI.create({ title: 'Wheel', open: true, edge: 'top', sections: [{ id: 'b', title: 'B', items: [{ type: 'box', label: 'B', text: 'line\n'.repeat(200) }] }, ...many(9)] }), x = u.host.shadowRoot;
+  const wheel = (e) => { const w = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }); e.dispatchEvent(w); return w.defaultPrevented; };
+  ok('the wheel scrolls a long box in a pane, and the panes elsewhere', !wheel(x.querySelector('.log')) && wheel(x.querySelector('.card[data-id=s0]'))); u.destroy();
+}
+{ // a layout change is not an opening, and keeps the status
+  let n = 0; const u = DrawerUI.create({ title: 'Stat', open: true, layout: true, status: 'Idle', sections: many(2), onToggle: () => n++ }), was = n; u.setStatus('Running');
+  u.importSettings({ uiTabs: 'top' }); await tick();
+  ok('a layout change keeps the status and does not call onToggle', u.host.shadowRoot.querySelector('.t-top .status').textContent === 'Running' && n === was); u.close(); ok('onToggle still runs on close after a layout change', n === was + 1); u.destroy();
+}
 { // two tabs, one store
   localStorage.removeItem('drawer-ui-test21');
   const mk = () => DrawerUI.create({ title: 'Tab', storageKey: 'drawer-ui-test21', settings: true, state: { a: false, n: 1 }, items: [{ type: 'toggle', key: 'a', label: 'A' }, { type: 'slider', key: 'n', label: 'N', min: 0, max: 9 }] });
@@ -508,14 +540,14 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
     for (let i = 0; i < 4; i++) { await press(5); seen.add(z.host.shadowRoot.activeElement.closest('.card').dataset.id); }
     ok('gamepad: RB reaches every section (' + what + ')', seen.size === 4); z.destroy();
   }
-  const fs = {}, fl = DrawerUI.create({ title: 'PadFill', open: true, pages: true, state: fs, settings: true, padFocus: 'fill', padTabs: false, sections: [{ id: 'a', title: 'A', items: [{ type: 'toggle', key: 't', label: 'T' }, { type: 'button', label: 'Go' }] }] });
+  const fs = {}, fl = DrawerUI.create({ title: 'PadFill', tabs: 'top', open: true, pages: true, state: fs, settings: true, sections: [{ id: 'a', title: 'A', items: [{ type: 'toggle', key: 't', label: 'T' }, { type: 'button', label: 'Go' }] }] });
   const fx = fl.host.shadowRoot, bg = (e) => { fx.getAnimations().forEach((a) => a.finish()); return getComputedStyle(e).backgroundColor; }, blue = 'rgb(26, 159, 255)';
   await press(13); const row = fx.activeElement.closest('.row'), anim = getComputedStyle(row).animationName, rowBg = bg(row);
   await press(13); const btn = fx.activeElement;
-  ok('padFocus fill: a switch\'s row and a button turn blue, with the fade', anim === 'fill' && rowBg === blue && btn.textContent === 'Go' && bg(btn) === blue && bg(row) !== blue);
+  ok('padFocus fill (default): a switch\'s row and a button turn blue, with the fade', anim === 'fill' && rowBg === blue && btn.textContent === 'Go' && bg(btn) === blue && bg(row) !== blue);
   let onTab = false; for (let i = 0; i < 4; i++) { await press(12); onTab ||= !!fx.activeElement.closest('.tabs'); }
   const top = !!fx.activeElement.closest('.head'); fl.importSettings({ uiPadTabs: true, uiPadFocus: 'ring' });
-  await press(13); ok('padTabs: false skips the tab bar, and Settings turns it back on', !onTab && top && !!fx.activeElement.closest('.tabs'));
+  await press(13); ok('the pad skips the tab bar by default, and Settings turns it back on', !onTab && top && !!fx.activeElement.closest('.tabs'));
   ok('padFocus ring: a white outline', fl.host.dataset.onpad === 'ring' && bg(fx.activeElement) !== blue && getComputedStyle(fx.activeElement).outlineColor === 'rgb(255, 255, 255)'); fl.destroy();
   let boom = true; const w = DrawerUI.create({ title: 'PadErr', open: true, items: [], onToggle: (is) => { if (!is && boom) { boom = false; throw new Error('test: onToggle fails once'); } } });
   await press(1); w.open(); await press(1); ok('gamepad: an error in onToggle does not stop it', !boom && !w.isOpen()); w.destroy();
@@ -523,7 +555,7 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
 }
 { // layout: true
   localStorage.removeItem('drawer-ui-test20');
-  const st = {}, u = DrawerUI.create({ title: 'Lay', layout: true, logs: true, settings: true, storageKey: 'drawer-ui-test20', state: st, open: true, sections: many(2) });
+  const st = {}, u = DrawerUI.create({ title: 'Lay', tabs: 'top', layout: true, logs: true, settings: true, storageKey: 'drawer-ui-test20', state: st, open: true, sections: many(2) });
   const x = () => u.host.shadowRoot, count = () => document.querySelectorAll('[data-drawer-ui="Lay"]').length;
   ok('layout: true adds a Layout tab before Logs and Settings', [...x().querySelectorAll('.tab')].map((t) => t.dataset.id).join() === 's0,s1,_layout,_logs,_settings' && st.uiMode === 'drawer' && st.uiTabs === 'top');
   u.log('kept');
