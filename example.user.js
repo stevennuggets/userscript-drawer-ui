@@ -4,7 +4,7 @@
 // @version      1.0
 // @description  Shows every drawer-ui control. Press ` to open.
 // @match        https://example.com/*
-// @require      https://raw.githubusercontent.com/OWNER/userscript-drawer-ui/main/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/drawer-ui.js
 // @grant        none
 // ==/UserScript==
 (() => {

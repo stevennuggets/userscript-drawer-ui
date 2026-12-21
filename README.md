@@ -12,7 +12,7 @@ Try it: open `demo.html` in a browser and press `` ` ``.
 // ==UserScript==
 // @name     My script
 // @match    https://example.com/*
-// @require  https://raw.githubusercontent.com/OWNER/userscript-drawer-ui/main/drawer-ui.js
+// @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/drawer-ui.js
 // @grant    none
 // ==/UserScript==
 const state = { speed: 1, mode: 'auto', enabled: true }; // your defaults
