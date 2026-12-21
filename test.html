@@ -385,6 +385,35 @@ const rects = (x, sel) => [...x.querySelectorAll(sel)].map((e) => e.getBoundingC
   ok('leaving fullscreen restores the window and pages', back.width === before.width && back.height === before.height && back.left === before.left && x.querySelectorAll('.body > .card').length === 1 && JSON.parse(localStorage.getItem('drawer-ui-test18')).w === undefined);
   u.destroy();
 }
+{ // Q / E; a floating window the mouse isn't over leaves them to the page; columns()
+  const lit = (u) => u.host.shadowRoot.querySelector('.tab.on')?.dataset.id;
+  let blocked = false; const probe = (e) => (blocked = e.defaultPrevented); addEventListener('keydown', probe);
+  const u = DrawerUI.create({ title: 'QE', pages: true, open: true, sections: many(3) });
+  kd('KeyE'); const a = lit(u); kd('KeyQ'); kd('KeyQ');
+  ok('E / Q switch to the next / previous tab, wrapping around', a === 's1' && lit(u) === 's2' && blocked);
+  u.destroy();
+  const f = DrawerUI.create({ title: 'QEf', mode: 'float', pages: true, open: true, sections: many(3) });
+  blocked = false; kd('KeyE'); removeEventListener('keydown', probe);
+  ok('a floating window the mouse is not over leaves Q / E to the page', lit(f) === 's0' && !blocked);
+  const was = f.columns(); f.host.shadowRoot.querySelector('.wbtn[title=Fullscreen]').click();
+  ok('columns() is off in a window and on in fullscreen', !was && f.columns());
+  f.destroy();
+}
+{ // layout: true
+  localStorage.removeItem('drawer-ui-test20');
+  const st = {}, u = DrawerUI.create({ title: 'Lay', layout: true, logs: true, settings: true, storageKey: 'drawer-ui-test20', state: st, open: true, sections: many(2) });
+  const x = () => u.host.shadowRoot, count = () => document.querySelectorAll('[data-drawer-ui="Lay"]').length;
+  ok('layout: true adds a Layout tab before Logs and Settings', [...x().querySelectorAll('.tab')].map((t) => t.dataset.id).join() === 's0,s1,_layout,_logs,_settings' && st.uiMode === 'drawer' && st.uiTabs === 'top');
+  u.log('kept');
+  const sel = x().querySelector('details[data-id=_layout] select'); sel.value = 'float'; sel.dispatchEvent(new Event('change')); await tick();
+  ok('a layout change builds the panel again in the same ui object, keeping its logs', count() === 1 && x().querySelector('.drawer.float') && u.isOpen() && x().querySelector('.log').textContent.includes('kept'));
+  u.importSettings({ uiTabs: 'left', uiPages: true }); await tick();
+  ok('an import that changes several layout keys builds one panel', count() === 1 && x().querySelector('.drawer.t-left') && st.uiPages === true);
+  [...x().querySelectorAll('.btn')].find((b) => b.textContent.startsWith('Reset')).click(); await tick();
+  x().querySelector('.modal .danger').click(); await tick(); await tick();
+  ok('reset after rebuilds goes back to the first-run layout, in one panel', count() === 1 && st.uiMode === 'drawer' && st.uiTabs === 'top' && st.uiPages === false && !x().querySelector('.float'));
+  u.destroy();
+}
 ui5.host.remove(); await tick(); ok('SPA: re-attaches if the page removes it', ui5.host.isConnected);
 ui5.destroy(); await tick(); ok('destroy stays gone', !ui5.host.isConnected);
 window.GM_getValue = (k) => (k === 'gmk' ? { v: 2 } : undefined); window.GM_setValue = (k, v) => (window.gmSet = [k, v]);

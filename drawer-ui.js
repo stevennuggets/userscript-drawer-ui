@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.16.0';
+  const VERSION = '1.17.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -219,13 +219,65 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
   const zoomOK = !!root.CSS?.supports?.('zoom', '2'); // CSS zoom: every current browser; Firefox only from 126
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const CSS_escape = (x) => (root.CSS?.escape ? root.CSS.escape(x) : String(x).replace(/["\\]/g, '\\$&'));
+  const optVals = (it) => [...(it.type === 'select' && it.placeholder != null ? [''] : []), ...(it.options || []).map((x) => (Array.isArray(x) ? x[0] : x))];
+  const isOpt = (it, v) => optVals(it).some((ov) => String(ov) === String(v));
+  // A value from storage or an import file (the page can write its own localStorage, a file can say anything):
+  // it must have the current value's type and fit the control. Returns the value to use, or undefined to keep the current one.
+  function fit(it, cur, v) {
+    if (typeof v !== typeof cur || Array.isArray(v) !== Array.isArray(cur)) return undefined;
+    if (it.type === 'slider') return Number.isFinite(v) ? clamp(v, it.min ?? 0, it.max ?? 100) : undefined;
+    if (it.type === 'select') return isOpt(it, v) ? v : undefined;
+    if (it.type === 'multi') return v.filter((x) => isOpt(it, x));
+    if (it.type === 'color') return hexOf(v) ?? undefined;
+    if (it.type === 'palette') return v.map(hexOf).filter(Boolean);
+    return v;
+  }
+
+  // layout: true adds a Layout tab for the panel's shape. Those options are fixed in create(), so a change builds the panel again.
+  // [state key, create() option, its first-run value from the script's own options, control]
+  const side = (s) => s.uiTabs === 'left' || s.uiTabs === 'right';
+  const tabsOf = (o) => (o.tabs === 'side' ? 'left' : ['bottom', 'left', 'right'].includes(o.tabs) ? o.tabs : 'top');
+  const LAYOUT = [
+    ['uiMode', 'mode', (o) => (o.mode === 'float' ? 'float' : 'drawer'), { type: 'select', label: 'Panel', options: [['float', 'Floating window'], ['drawer', 'Slide-in drawer']] }],
+    ['uiTabs', 'tabs', tabsOf, { type: 'select', label: 'Tab bar', options: [['left', 'Left'], ['top', 'Top'], ['right', 'Right'], ['bottom', 'Bottom']] }],
+    ['uiEdge', 'edge', (o) => (['left', 'top', 'bottom'].includes(o.edge) ? o.edge : 'right'), { type: 'select', label: 'Drawer slides in from', options: [['right', 'Right'], ['left', 'Left'], ['top', 'Top'], ['bottom', 'Bottom']], disabled: (s) => s.uiMode !== 'drawer' }],
+    ['uiTabSize', 'tabSize', (o) => (['fill', 'fixed'].includes(o.tabSize) ? o.tabSize : ['left', 'right'].includes(tabsOf(o)) ? 'fixed' : 'fill'), { type: 'select', label: 'Tab size', options: [['fill', 'Fill the bar'], ['fixed', 'Fixed']],
+      info: 'Fill: tabs share the tab bar\'s width (or height on the side). Fixed: same size each. Tabs that don\'t fit scroll.' }],
+    ['uiTabPx', 'tabPx', (o) => o.tabPx ?? 48, { type: 'slider', label: 'Fixed tab width, top/bottom bar (px)', min: 32, max: 480, step: 8, input: true, live: false, presets: [48, 160, 320], disabled: (s) => s.uiTabSize !== 'fixed' || side(s) }],
+    ['uiSideTabPx', 'sideTabPx', (o) => o.sideTabPx ?? o.tabPx ?? 38, { type: 'slider', label: 'Fixed tab height, left/right bar (px)', min: 24, max: 240, step: 2, input: true, live: false, presets: [38, 60, 100], disabled: (s) => s.uiTabSize !== 'fixed' || !side(s) }],
+    ['uiFollow', 'panesFollowTabs', (o) => !!o.panesFollowTabs, { type: 'toggle', label: 'Panes follow the tab size', disabled: (s, ui) => !ui.columns() || side(s),
+      info: 'Side-by-side panes (top/bottom drawer, fullscreen): each pane is as wide as its tab and sits right under it. Needs the tab bar on top or bottom.' }],
+    ['uiPanePx', 'panePx', (o) => o.panePx ?? 320, { type: 'slider', label: 'Pane size (px)', min: 120, max: 1200, step: 20, input: true, live: false, presets: [320, 480, 640], disabled: (s, ui) => !ui.columns() || s.uiTabSize !== 'fixed' || (s.uiFollow && !side(s)),
+      info: 'Width of each side-by-side pane while tabs are fixed and panes don\'t follow the tabs' }],
+    ['uiPaneMin', 'paneMin', (o) => o.paneMin ?? 280, { type: 'slider', label: 'Minimum pane size (px)', min: 120, max: 1200, step: 20, input: true, live: false, presets: [200, 280, 400], disabled: (s, ui) => !ui.columns(),
+      info: 'Side-by-side panes are never narrower than this; ones that don\'t fit scroll sideways (Ctrl+wheel, Shift+wheel or the scrollbar)' }],
+    ['uiTabText', 'tabText', (o) => !!o.tabText, { type: 'toggle', label: 'Show tab names when they fit', info: 'Tabs wider than about 96px show their section\'s name next to the icon' }],
+    ['uiPages', 'pages', (o) => !!o.pages, { type: 'toggle', label: 'One page per tab', disabled: (s, ui) => ui.columns(),
+      info: 'Off: all sections in one scrolling list, and tabs scroll to them. Side-by-side panes always show every page.' }],
+  ];
+  const LAYOUT_ITEMS = LAYOUT.map(([key, , , c]) => ({ key, ...c }));
+  const LAYOUT_KEYS = new Set(LAYOUT.map(([k]) => k));
+  // The script's options with the saved layout in place, read before create() builds anything. state gets the first-run values,
+  // so create() records those as the defaults. A rebuild (o._saved) takes the values already in state.
+  function withLayout(o, state) {
+    const sv = o._saved ? null : (o.storageKey && storage.get(o.storageKey, null)?.values) || null, p = { ...o };
+    for (const [k, opt, first, c] of LAYOUT) {
+      if (!(k in state)) state[k] = first(o);
+      const v = sv && typeof sv === 'object' && k in sv ? fit(c, state[k], sv[k]) : undefined;
+      p[opt] = v !== undefined ? v : state[k];
+    }
+    return p;
+  }
 
   function create(o) {
     if (!o || !o.title) throw new Error('DrawerUI.create: title is required');
-    const state = o.state || {}, sections = o.sections || [], float = o.mode === 'float';
+    const o0 = o, state = o.state || {};
+    if (o.layout) o = withLayout(o, state);
+    const sections = o.sections || [], float = o.mode === 'float';
 
     // Built-in tabs, shown after the script's own sections
     const builtin = [];
+    if (o.layout) builtin.push({ id: '_layout', icon: '🧩', title: 'Layout', items: LAYOUT_ITEMS });
     if (o.logs) builtin.push({ id: '_logs', icon: '📜', title: 'Logs', items: [{ type: 'log', label: 'Logs' }] });
     if (o.settings) {
       state.uiTheme ??= o.theme || 'dark'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35; state.uiAccent ??= o.accent || '#1a9fff'; state.uiScale ??= o.scale || 100;
@@ -246,22 +298,9 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
 
     const flat = (its) => its.flatMap((it) => (it.type === 'row' ? flat(it.items || []) : [it])); // a row's controls are items too
     const blank = (it) => (it.type === 'toggle' ? false : it.type === 'slider' ? it.min ?? 0 : it.type === 'multi' || it.type === 'palette' ? [] : it.type === 'color' ? '#000000' : '');
-    const optVals = (it) => [...(it.type === 'select' && it.placeholder != null ? [''] : []), ...(it.options || []).map((x) => (Array.isArray(x) ? x[0] : x))];
-    const isOpt = (it, v) => optVals(it).some((ov) => String(ov) === String(v));
-    // A value from storage or an import file (the page can write its own localStorage, a file can say anything):
-    // it must have the default's type and fit the control. Returns the value to use, or undefined to keep the current one.
-    function accept(k, v) {
-      const it = byKey[k], cur = state[k];
-      if (typeof v !== typeof cur || Array.isArray(v) !== Array.isArray(cur)) return undefined;
-      if (it.type === 'slider') return Number.isFinite(v) ? clamp(v, it.min ?? 0, it.max ?? 100) : undefined;
-      if (it.type === 'select') return isOpt(it, v) ? v : undefined;
-      if (it.type === 'multi') return v.filter((x) => isOpt(it, x));
-      if (it.type === 'color') return hexOf(v) ?? undefined;
-      if (it.type === 'palette') return v.map(hexOf).filter(Boolean);
-      return v;
-    }
-    const saved = o.storageKey ? storage.get(o.storageKey, null) : null;
-    const open = {}, defaults = {};
+    const accept = (k, v) => fit(byKey[k], state[k], v);
+    const saved = o._saved || (o.storageKey ? storage.get(o.storageKey, null) : null); // _saved: a layout rebuild hands over the old panel's state
+    const open = {}, defaults = o._defaults || {}; // a rebuild keeps the real defaults, so Reset still goes back to them
     let items = [], byKey = {}, keys = [];
     function refresh() { // collect the items again: render() calls this, so controls a script adds later get defaults, saved values and hotkeys
       items = flat([...(o.items || []), ...secs().flatMap((s) => s.items || [])]);
@@ -414,7 +453,16 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     root.addEventListener('resize', onResize);
 
     // --- controls ---
-    const set = (it, v) => { state[it.key] = v; save(); layout(); regate(); it.onChange?.(v, state, api); o.onChange?.(it.key, v, state, api); };
+    const set = (it, v) => { state[it.key] = v; save(); layout(); regate(); it.onChange?.(v, state, api); o.onChange?.(it.key, v, state, api); if (o.layout && LAYOUT_KEYS.has(it.key)) relayout(); };
+    // A new panel in place of this one, in the same ui object; the timer makes Reset or Import (many keys at once) one rebuild
+    let relaid = 0;
+    const relayout = () => { clearTimeout(relaid); relaid = setTimeout(() => {
+      if (destroyed) return;
+      const kept = [...toasts.children], snap = { values: values(), sections: open, page, open: isOpen, ...win };
+      api.destroy();
+      create({ ...o0, state, _api: api, _saved: snap, _defaults: defaults, _logs: logs });
+      api.host.shadowRoot.querySelector('.toasts').append(...kept);
+    }); };
     // Greyed out: an item with disabled: true or (state) => boolean is dimmed and can't be used (inert) while it's true.
     const isOff = (it) => (typeof it.disabled === 'function' ? !!it.disabled(state, api) : !!it.disabled);
     let gates = []; // [element, item] for every rendered item that has `disabled`
@@ -426,7 +474,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     let recording = null; // { it, b } while a hotkey button waits for a key combination
     const stopRecording = (b) => { const r = recording; if (r && (!b || r.b === b)) { recording = null; showKey(r.it, r.b); } };
     const showKey = (it, b) => { const rec = recording?.b === b; b.textContent = rec ? 'Press keys…' : state[it.key] ? keyLabel(state[it.key]) : 'None'; b.classList.toggle('rec', rec); };
-    const logs = [];
+    const logs = o._logs || [];
     let logList = null, logFilter = '';
     const stamp = (l) => l.t.toTimeString().slice(0, 8);
     const logText = (l) => `[${stamp(l)}] ${l.level.toUpperCase()} ${l.msg}`;
@@ -681,8 +729,10 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       if (c === hot()) { e.preventDefault(); return api.toggle(); }
       let used = false;
       for (const it of items) if (it.type === 'hotkey' && it.onPress && state[it.key] === c && !isOff(it)) { e.preventDefault(); it.onPress(api, state); used = true; }
-      if (!used && isOpen && o.tabKeys !== false && (c === 'KeyQ' || c === 'KeyE')) { e.preventDefault(); e.stopPropagation(); stepTab(c === 'KeyE' ? 1 : -1); } // Q / E: previous / next tab
+      if (!used && isOpen && aimed() && o.tabKeys !== false && (c === 'KeyQ' || c === 'KeyE')) { e.preventDefault(); e.stopPropagation(); stepTab(c === 'KeyE' ? 1 : -1); } // Q / E: previous / next tab
     };
+    // A floating window can stay open over a game: Q / E and the pad's LB / RB / B are for it only while the mouse is over it or it has focus
+    const aimed = () => !float || win.full || drawer.matches(':hover') || !!sh.activeElement;
     // previous/next tab; with several panes on screen, from the first (back) or last (forward) of them
     function stepTab(d) {
       const b = [...tabs.children], on = b.map((x, i) => (x.classList.contains('on') ? i : -1)).filter((i) => i >= 0);
@@ -692,13 +742,15 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     }
     // Gamepad (standard layout): LB / RB previous / next tab and B closes while open, View/Back opens and closes.
     // Pads have no events for buttons, so poll once a frame, and only while one is connected.
-    const PAD = { 4: () => isOpen && stepTab(-1), 5: () => isOpen && stepTab(1), 1: () => isOpen && api.close(), 8: () => api.toggle() };
+    // View opens only the first panel on the page: every script's copy sees the same press.
+    const PAD = { 4: () => isOpen && aimed() && stepTab(-1), 5: () => isOpen && aimed() && stepTab(1), 1: () => isOpen && aimed() && api.close(), 8: () => (isOpen ? api.close() : panels()[0] === host && api.open()) };
     const padDown = {};
     let padRaf = 0;
     const padLoop = () => {
       padRaf = 0;
       if (destroyed) return;
-      const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+      let pads;
+      try { pads = [...(navigator.getGamepads() || [])].filter(Boolean); } catch { return; } // the site blocks gamepads (Permissions-Policy): stay off
       for (const g of pads) for (const k in PAD) {
         const id = g.index + ':' + k, down = !!g.buttons[k]?.pressed;
         if (down && !padDown[id]) PAD[k]();
@@ -718,7 +770,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
     const menuIds = o.menu !== false && typeof GM_registerMenuCommand === 'function'
       ? [GM_registerMenuCommand(`Toggle ${o.title}`, () => api.toggle()), GM_registerMenuCommand(`Reset ${o.title} position`, () => api.resetPosition())] : [];
 
-    const api = {
+    const api = Object.assign(o._api || {}, { // a layout rebuild fills the script's existing ui object
       host, state,
       open: () => show(true),
       close: () => show(false),
@@ -767,7 +819,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
         if (typeof GM_unregisterMenuCommand === 'function') menuIds.forEach((id) => GM_unregisterMenuCommand(id));
         host.remove();
       },
-    };
+    });
     render();
     document.documentElement.append(host);
     layout();
