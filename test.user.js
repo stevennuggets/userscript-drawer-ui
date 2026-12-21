@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         drawer-ui playground
 // @namespace    https://github.com/stevennuggets/userscript-drawer-ui
-// @version      1.14
+// @version      1.15
 // @downloadURL  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
 // @updateURL    https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
 // @description  Try every drawer-ui feature on any site. Click the "drawer-ui playground" pill (top right) or press \.
 // @match        *://*/*
 // @noframes
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.13.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.14.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -52,7 +52,7 @@
           { type: 'slider', key: 'panePx', label: 'Pane size (px)', min: 120, max: 1200, step: 20, input: true, live: false, presets: [320, 480, 640], disabled: (s) => s.tabSize !== 'fixed' || (s.follow && s.tabs !== 'left' && s.tabs !== 'right'),
             info: 'Width of each side-by-side pane while tabs are fixed and panes don\'t follow the tabs' },
           { type: 'slider', key: 'paneMin', label: 'Minimum pane size (px)', min: 120, max: 1200, step: 20, input: true, live: false, presets: [200, 280, 400],
-            info: 'Side-by-side panes are never narrower than this; ones that don\'t fit scroll sideways (wheel over a short pane or a gap, Shift+wheel, or the scrollbar)' },
+            info: 'Side-by-side panes are never narrower than this; ones that don\'t fit scroll sideways (Ctrl+wheel, wheel over a short pane or a gap, Shift+wheel, or the scrollbar)' },
           { type: 'toggle', key: 'tabText', label: 'Show tab names when they fit', info: 'Tabs wider than about 96px show their section\'s name next to the icon' },
           { type: 'toggle', key: 'pages', label: 'One page per tab', info: 'Off: all sections in one scrolling list, and tabs scroll to them. Top/bottom drawers and fullscreen always show every page side by side.', disabled: (s) => s.mode === 'drawer' && (s.edge === 'top' || s.edge === 'bottom') },
           { type: 'text', text: 'Floating window: drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered, ⛶ makes it fullscreen. The pill can be dragged too. Slide-in drawer: drag its inner edge to resize it, double-click the edge to reset.' },
