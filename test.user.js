@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         drawer-ui playground
 // @namespace    https://github.com/stevennuggets/userscript-drawer-ui
-// @version      1.8
+// @version      1.9
 // @description  Try every drawer-ui feature on any site. Click the "drawer-ui playground" pill (top right) or press \.
 // @match        *://*/*
 // @noframes
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.8.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.9.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -16,18 +16,18 @@
 // Changes nothing on the page. Uninstall or disable it when you're done.
 (() => {
   const state = {
-    mode: 'float', tabs: 'side', pages: true, // Layout tab: rebuilds the panel
+    mode: 'float', tabs: 'left', edge: 'right', pages: true, // Layout tab: rebuilds the panel
     on: true, amount: 40, choice: 'b', picks: ['x'], combo: 'Alt+Shift+KeyT', // Controls tab
     color: '#ff6b6b', palette: ['#1a9fff', '#3ecf8e', '#f5b942'], bold: false, size: 'm', // Colors tab
   };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const LAYOUT = ['mode', 'tabs', 'pages'];
+  const LAYOUT = ['mode', 'tabs', 'edge', 'pages'];
   let ui;
 
   const build = (open) => {
     ui = DrawerUI.create({
       title: 'drawer-ui playground',
-      mode: state.mode, tabs: state.tabs, pages: state.pages,
+      mode: state.mode, tabs: state.tabs, edge: state.edge, pages: state.pages,
       search: true, logs: true, settings: true,
       hotkey: 'Backslash', // not ` like example.user.js, so on example.com the two don't both toggle
       storageKey: 'drawer-ui-playground',
@@ -40,9 +40,10 @@
       sections: [
         { id: 'layout', icon: '🧩', title: 'Layout', items: [
           { type: 'select', key: 'mode', label: 'Panel', options: [['float', 'Floating window'], ['drawer', 'Slide-in drawer']] },
-          { type: 'select', key: 'tabs', label: 'Tab bar', options: [['side', 'Side'], ['top', 'Top']] },
+          { type: 'select', key: 'tabs', label: 'Tab bar', options: [['left', 'Left'], ['top', 'Top'], ['right', 'Right'], ['bottom', 'Bottom']] },
+          { type: 'select', key: 'edge', label: 'Drawer slides in from', options: [['right', 'Right'], ['left', 'Left'], ['top', 'Top'], ['bottom', 'Bottom']], disabled: (s) => s.mode !== 'drawer' },
           { type: 'toggle', key: 'pages', label: 'One page per tab', info: 'Off: all sections in one scrolling list, and tabs scroll to them' },
-          { type: 'text', text: 'Floating window: drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered. The pill can be dragged too. Slide-in drawer: drag its left edge to resize it, double-click the edge to reset.' },
+          { type: 'text', text: 'Floating window: drag the header, resize from the bottom-right corner, – minimizes, ◐ fades it when not hovered. The pill can be dragged too. Slide-in drawer: drag its inner edge to resize it, double-click the edge to reset.' },
         ] },
         { id: 'controls', icon: '🎛️', title: 'Controls', items: [
           { type: 'row', items: [ // side by side
@@ -85,6 +86,7 @@
 
   // The layout options are needed before create() loads the saved values, so read those three first
   const saved = DrawerUI.storage.get('drawer-ui-playground', null)?.values || {};
+  if (saved.tabs === 'side') saved.tabs = 'left'; // saved by playground 1.8 and older
   for (const k of LAYOUT) if (typeof saved[k] === typeof state[k]) state[k] = saved[k];
   build(false);
   ui.log('Playground loaded', 'success');

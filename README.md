@@ -2,7 +2,7 @@
 
 A settings panel for userscripts. One file, no dependencies, one global: `DrawerUI`.
 
-- **Two shapes:** a drawer that slides in from the right over a dimmed page (default; drag its left edge to make it wider or narrower), or a floating window (`mode: 'float'`). You drag the window by its header and resize it from the corner. It can minimize to its title bar or fade while you aren't hovering over it, and it remembers where you left it. The open/close pill can also be dragged.
+- **Two shapes:** a drawer that slides in from the right over a dimmed page (default; `edge` picks left, top or bottom instead, and you drag its inner edge to resize it), or a floating window (`mode: 'float'`). You drag the window by its header and resize it from the corner. It can minimize to its title bar or fade while you aren't hovering over it, and it remembers where you left it. The open/close pill can also be dragged.
 - **Controls:** pill switches, sliders (optionally with a number box), dropdowns, multi-select chips, color pickers and palette editors, key-combination recorders, and buttons that show a spinner, ✓ or ✕.
 - **Layout:** controls stacked or side by side (`row`), an icon tab bar (top or side), one long scrolling list or one page per tab, and a search box that filters controls by name.
 - **Extras:** a Logs tab (timestamps, levels, filter, clear, copy), stacking toast notifications, Dark / Light / Midnight / Follow-system themes, export / import / reset of settings, and userscript-manager menu commands.
@@ -11,7 +11,7 @@ It renders inside a shadow root, so the page's CSS can't restyle it and its CSS 
 
 Settings are saved with `GM_getValue` / `GM_setValue` when the script `@grant`s them, else in the page's `localStorage`.
 
-**Try it on any site:** with Tampermonkey or Violentmonkey installed, open [test.user.js](https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js) and click Install. On any page, click the "drawer-ui playground" pill (top right) or press `\`. The playground changes nothing on the page. Its Layout tab switches between the floating window and the drawer, side and top tabs, and pages and scrolling, and the other tabs try every control, toast, log level and button state. Disable it when you're done.
+**Try it on any site:** with Tampermonkey or Violentmonkey installed, open [test.user.js](https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js) and click Install. On any page, click the "drawer-ui playground" pill (top right) or press `\`. The playground changes nothing on the page. Its Layout tab switches between the floating window and the drawer, which edge the drawer comes from, where the tab bar sits, and pages and scrolling, and the other tabs try every control, toast, log level and button state. Disable it when you're done.
 
 Or, without installing anything: open `demo.html` in a browser and press `` ` ``. `example.user.js` uses every feature, and its `// === ADD NEW FEATURES HERE ===` comment shows where to add your own tabs and controls.
 
@@ -21,7 +21,7 @@ Or, without installing anything: open `demo.html` in a browser and press `` ` ``
 // ==UserScript==
 // @name     My script
 // @match    https://example.com/*
-// @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.8.0/drawer-ui.js
+// @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.9.0/drawer-ui.js
 // @grant    none   (or GM_getValue, GM_setValue, GM_registerMenuCommand: see below)
 // ==/UserScript==
 const state = { speed: 1, mode: 'auto', enabled: true }; // your defaults
@@ -66,17 +66,18 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `open` | Start open (first run only when `storageKey` is set). |
 | `onToggle(isOpen, ui)` | Called when it opens or closes. |
 | `status` | Gray line under the title; change it with `ui.setStatus()`. |
-| `tabs: 'side'` | Put the icon tab bar down the left side of the drawer instead of across the top. |
+| `tabs` | Where the tab bar sits: `'top'` (default), `'bottom'`, `'left'` or `'right'`. Left and right show a column of icons. `'side'` still works and means `'left'`. |
+| `edge` | Which screen edge the slide-in drawer comes from: `'right'` (default), `'left'`, `'top'` or `'bottom'`. Top and bottom drawers span the screen width and are resized in height. Ignored with `mode: 'float'`. |
 | `pages: true` | Show one section at a time: a tab switches to its section (remembered with `storageKey`) instead of scrolling to it. |
 | `mode: 'float'` | Floating window instead of the drawer: drag the header, resize from the bottom-right corner, – minimize, ◐ fade when not hovered. Position, size and both toggles are remembered. |
 | `search: true` | Search box that filters controls by label. A section whose title matches shows all its controls. |
-| `logs: true` | Adds a Logs tab. Write to it with `ui.log()`. |
+| `logs: true` | Adds a Logs tab. Write to it with `ui.log()`. It shows the script's name and version (from the userscript manager's `GM_info`, which needs no `@grant`) and the library version, and Copy puts that line first, so pasted logs in a bug report say which versions they came from. |
 | `settings: true` | Adds a Settings tab with the theme, a recorder to rebind the panel hotkey, the fade opacity (float mode), and Export (.json download), Copy to clipboard, Import (.json) and Reset to defaults (asks first). It also has an accent-color picker and a Size (DPI scale) slider, 50–200%, that makes the whole panel bigger or smaller. It has 100% / 125% / 150% preset buttons and applies a dragged value when you let go, so the panel doesn't jump while you drag. It stores `uiTheme`, `uiAccent`, `uiScale`, `uiHotkey` and `uiOpacity` in `state`. |
 | `theme` | `'dark'` (default), `'light'`, `'midnight'` or `'system'`. With `settings: true` this is only the first-run choice. |
 | `onUrlChange(url, ui)` | Called when the URL changes without a page load (single-page apps). Checked twice a second. |
 | `menu: false` | Don't add "Toggle …" and "Reset … position" to the userscript manager's menu (only added when the script grants `GM_registerMenuCommand`). |
 | `scale` | Panel size in percent, 50–200 (default 100). It scales the drawer or window, the pill, notifications and dialogs together, like display scaling. With `settings: true` it's only the first-run value, and the user changes it with the Size slider. Needs CSS `zoom`, which every current browser has; Firefox only from version 126. |
-| `width`, `accent` | Starting drawer width (`380` or `'24rem'`; 340 px by default) and highlight color (default `#1a9fff`). The user can resize the drawer by dragging its left edge, or by focusing the edge and pressing ← →. Double-clicking the edge restores the starting width. The chosen width is remembered. |
+| `width`, `accent` | Starting drawer width (`380` or `'24rem'`; 340 px by default) and highlight color (default `#1a9fff`). The user can resize the drawer by dragging its inner edge, or by focusing that edge and pressing the arrow keys. Double-clicking the edge restores the starting size. The chosen size is remembered. |
 | `handle: false` | Hide the closed-state pill (then open it with the hotkey or `ui.open()`). |
 
 Item types (every one takes optional `info`, shown as an ⓘ tooltip):
@@ -131,7 +132,7 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 // @version      1.0
 // @match        https://example.com/*
 // @noframes
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.8.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.9.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -143,11 +144,11 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
   const STORAGE = 'my-script'; // unique per script
   // Every setting, with its default. Saved values replace these on load.
   const state = {
-    mode: 'float', tabs: 'side', pages: true, // Layout tab (optional, see below)
+    mode: 'float', tabs: 'left', edge: 'right', pages: true, // Layout tab (optional, see below)
     enabled: true, interval: 1000,            // your own settings
   };
   // Layout options are fixed when the panel is created, so read their saved values before creating it
-  const LAYOUT = ['mode', 'tabs', 'pages'];
+  const LAYOUT = ['mode', 'tabs', 'edge', 'pages'];
   const saved = DrawerUI.storage.get(STORAGE, null)?.values || {};
   for (const k of LAYOUT) if (typeof saved[k] === typeof state[k]) state[k] = saved[k];
 
@@ -155,7 +156,7 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
   const build = (open) => {
     ui = DrawerUI.create({
       title: 'My script',
-      mode: state.mode, tabs: state.tabs, pages: state.pages,
+      mode: state.mode, tabs: state.tabs, edge: state.edge, pages: state.pages,
       search: true, logs: true, settings: true,
       hotkey: 'F8',          // pick one no other script on the same sites uses
       storageKey: STORAGE,
@@ -169,7 +170,8 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
         // Optional: lets the user switch panel type, tab bar and pages. Delete this section and LAYOUT for a fixed layout.
         { id: 'layout', icon: '🧩', title: 'Layout', items: [
           { type: 'select', key: 'mode', label: 'Panel', options: [['float', 'Floating window'], ['drawer', 'Slide-in drawer']] },
-          { type: 'select', key: 'tabs', label: 'Tab bar', options: [['side', 'Side'], ['top', 'Top']] },
+          { type: 'select', key: 'tabs', label: 'Tab bar', options: [['left', 'Left'], ['top', 'Top'], ['right', 'Right'], ['bottom', 'Bottom']] },
+          { type: 'select', key: 'edge', label: 'Drawer slides in from', options: [['right', 'Right'], ['left', 'Left'], ['top', 'Top'], ['bottom', 'Bottom']], disabled: (s) => s.mode !== 'drawer' },
           { type: 'toggle', key: 'pages', label: 'One page per tab' },
         ] },
         { id: 'main', icon: '🏠', title: 'Main', items: [
@@ -211,7 +213,7 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 
 - Every script needs its own `storageKey` and its own `hotkey`. Two scripts on one site with the same hotkey open together. The playground uses `\` and the example uses `` ` ``.
 - With `settings: true`, the keys `uiTheme`, `uiAccent`, `uiScale`, `uiHotkey` and `uiOpacity` belong to the panel. Don't use them for your own settings. Each key holds one value, so use each key once in the whole panel.
-- `mode`, `tabs`, `pages`, `search`, `logs`, `settings`, `storageKey` and `hotkey` are read once, in `create()`. To change them while the script runs, `destroy()` the panel and create a new one, like the template's Layout tab.
+- `mode`, `tabs`, `edge`, `pages`, `search`, `logs`, `settings`, `storageKey` and `hotkey` are read once, in `create()`. To change them while the script runs, `destroy()` the panel and create a new one, like the template's Layout tab.
 - Labels, options and text are set as text, never parsed as HTML. There is no HTML option, so don't build markup strings.
 - Keep settings in one flat `state` object of booleans, numbers, strings and arrays (`multi`, `palette`). Do the work in `onChange`, plus once at startup for the restored values.
 - Saved and imported values are checked against each control (slider range, dropdown options, hex colors), so don't validate them again. Do validate anything your script reads from the page.

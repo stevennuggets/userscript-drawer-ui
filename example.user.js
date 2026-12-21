@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         drawer-ui example
 // @namespace    local.drawer-ui-example
-// @version      2.7
+// @version      2.8
 // @description  Shows every drawer-ui feature in a floating window. Press ` to open.
 // @match        https://example.com/*
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.8.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v1.9.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -40,7 +40,7 @@
   const ui = DrawerUI.create({
     title: 'Page tweaks',
     mode: 'float',               // floating window: drag the header, resize from the corner, – minimize, ◐ fade. Leave out for a slide-in drawer.
-    tabs: 'side',                // tab bar down the left ('top' is the default)
+    tabs: 'left',                // tab bar down the left: 'top' (default), 'bottom', 'left' or 'right'
     pages: true,                 // one tab at a time instead of one long scrolling list
     search: true,                // search box that filters controls by label
     logs: true,                  // built-in Logs tab; write to it with ui.log()
