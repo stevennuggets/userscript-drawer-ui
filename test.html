@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- Self-check: open in a browser (or headless: msedge --headless=new --dump-dom test.html) and read the PASS/FAIL lines. -->
+<html><head><meta charset="utf-8"><title>drawer-ui test</title>
+<style>button, label, select, input { all: unset; color: red !important; } /* hostile page CSS: must not reach the drawer */</style>
+<script>localStorage.removeItem('drawer-ui-test');</script>
+<script>addEventListener("error", (e) => { document.addEventListener("DOMContentLoaded", () => {}); setTimeout(() => (document.getElementById("out").textContent = `ERROR ${e.message} (${e.filename.split("/").pop()}:${e.lineno})`), 0); });</script>
+<script src="drawer-ui.js"></script></head>
+<body><pre id="out">running…</pre>
+<script>
+const out = [], ok = (name, cond) => out.push(`${cond ? 'PASS' : 'FAIL'} ${name}`);
+const changes = [], state = { speed: 5, level: 3 };
+const ui = DrawerUI.create({
+  title: 'Test', hotkey: 'Backquote', storageKey: 'drawer-ui-test', state, status: 'ready',
+  onChange: (k, v) => changes.push([k, v]),
+  items: [{ type: 'toggle', key: 'paths', label: 'Show paths' }],
+  sections: [
+    { id: 'a', icon: 'A', title: 'Alpha', open: true, items: [
+      { type: 'slider', key: 'speed', label: 'Speed', min: 0, max: 10, step: 1, format: (v) => `${v} ft` },
+      { type: 'select', key: 'level', label: 'Level', options: [1, 2, 3, [4, 'Four']], placeholder: 'Default' },
+      { type: 'button', label: 'Go', onClick: () => (window.clicked = true) },
+      { type: 'text', text: '<b>not html</b>' }] },
+    { id: 'b', icon: 'B', title: 'Beta', items: [{ type: 'toggle', key: 'x', label: 'X', info: 'tip' }] },
+  ],
+});
+const sh = ui.host.shadowRoot, $ = (s) => sh.querySelector(s), saved = () => JSON.parse(localStorage.getItem('drawer-ui-test'));
+ok('missing keys get defaults', state.paths === false && state.x === false);
+ok('starts closed, handle shown', !ui.isOpen() && !$('.drawer').classList.contains('open') && !$('.handle').classList.contains('hide'));
+$('.handle').click();
+ok('handle opens', ui.isOpen() && $('.drawer').classList.contains('open') && $('.dim').classList.contains('on'));
+const sw = $('input[type=checkbox]'); sw.click();
+ok('toggle sets state, saves, calls onChange', state.paths === true && saved().values.paths === true && changes.at(-1)[0] === 'paths');
+const r = $('input[type=range]'); r.value = 8; r.dispatchEvent(new Event('input', { bubbles: true }));
+ok('slider sets a number and its label', state.speed === 8 && $('.val').textContent === '8 ft' && r.style.getPropertyValue('--p') === '80%');
+const s = $('select'); s.value = '4'; s.dispatchEvent(new Event('change', { bubbles: true }));
+ok('select keeps numbers numbers', state.level === 4 && saved().values.level === 4);
+ok('select shows saved value + placeholder', s.options[0].textContent === 'Default' && s.options.length === 5);
+$('.btn').click(); ok('button runs onClick', window.clicked === true);
+ok('text is text, not HTML', !$('.pad.muted b') && $('.pad.muted').textContent.includes('<b>'));
+ok('info tooltip', $('details[data-id=b] .i')?.title === 'tip');
+ok('page CSS kept out', getComputedStyle($('.btn')).color !== 'rgb(255, 0, 0)');
+let leaked = 0; document.addEventListener('keydown', () => leaked++); document.addEventListener('click', () => leaked++);
+$('.btn').click(); s.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, composed: true }));
+ok('clicks and keys in the drawer stay out of the page', leaked === 0);
+ok('two sections give two tabs', sh.querySelectorAll('.tab').length === 2);
+sh.querySelector('.tab[data-id=b]').click();
+ok('tab opens its section and remembers it', $('details[data-id=b]').open && saved().sections.b === true);
+ui.setStatus('changed'); ok('setStatus', $('.status').textContent === 'changed');
+s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+ok('Esc closes', !ui.isOpen() && saved().open === false);
+dispatchEvent(new KeyboardEvent('keydown', { code: 'Backquote', bubbles: true }));
+ok('hotkey opens', ui.isOpen());
+$('.dim').click(); ok('backdrop closes', !ui.isOpen());
+state.speed = 2; ui.render(); ok('render() shows state changed in code', $('input[type=range]').value === '2');
+const ui2 = DrawerUI.create({ title: 'Test', storageKey: 'drawer-ui-test', state: { speed: 0, level: 0 }, sections: [
+  { id: 'a', title: 'Alpha', items: [{ type: 'slider', key: 'speed', label: 'S' }, { type: 'select', key: 'level', label: 'L', options: [1] }] }] });
+ok('reload restores values of the same type', ui2.state.level === 4 && ui2.state.speed === 8);
+ui2.destroy(); ok('destroy removes it', !ui2.host.isConnected);
+let threw = false; try { DrawerUI.create({ title: 'T', items: [{ type: 'nope', key: 'k' }] }); } catch { threw = true; } ok('unknown item type throws', threw);
+document.getElementById('out').textContent = out.join('\n') + `\n${out.filter((x) => x.startsWith('FAIL')).length} failed of ${out.length}`;
+</script></body></html>

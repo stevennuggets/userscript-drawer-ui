@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<!-- Open in a browser to try the drawer: loads drawer-ui.js and example.user.js. Press ` (or click the pill top-right). -->
+<html><head><meta charset="utf-8"><title>drawer-ui demo</title></head>
+<body style="margin:0;min-height:100vh;background:linear-gradient(135deg,#2b4a6f,#c46a2b);font:32px system-ui;color:#fff;display:grid;place-items:center">
+<p>Some page. Press <kbd>`</kbd></p>
+<script src="drawer-ui.js"></script><script src="example.user.js"></script>
+<script>if (location.hash === '#open') setTimeout(() => document.querySelector('[data-drawer-ui]').shadowRoot.querySelector('.handle').click(), 50);</script>
+</body></html>
