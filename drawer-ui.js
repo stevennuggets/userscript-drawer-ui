@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.14.0';
+  const VERSION = '1.15.0';
 
   // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
   const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
@@ -75,13 +75,13 @@
 .t-right .tab.on{box-shadow:inset -2px 0 0 var(--accent,#1a9fff)}
 .t-bottom .tab.on{box-shadow:inset 0 2px 0 var(--accent,#1a9fff)}
 .body{flex:1;overflow:auto;padding:10px 10px 18px;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
-.cols .body{display:flex;gap:8px;overflow:auto hidden;padding:10px;scroll-snap-type:x proximity;scroll-padding:0 10px}
-.cols .body>.card{flex:1 0 var(--panemin,280px);margin:0;scroll-snap-align:start;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
+.cols .body{display:flex;gap:8px;overflow:auto hidden;padding:10px}
+.cols .body>.card{flex:1 0 var(--panemin,280px);margin:0;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
 .cols .phead{position:sticky;top:0;z-index:1;background:var(--bg)}
 .cols .empty{flex:1}
 .follow.cols .tabs{gap:8px}
-.follow.cols .main{overflow:auto hidden;scroll-snap-type:x proximity;scroll-padding:0 10px;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
-.follow.cols .tabs,.follow.cols .body{flex:none;width:max-content;min-width:100%;overflow:visible;scroll-snap-type:none}
+.follow.cols .main{overflow:auto hidden;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
+.follow.cols .tabs,.follow.cols .body{flex:none;width:max-content;min-width:100%;overflow:visible}
 .follow.cols .body{flex:1;min-height:0}
 .pfixed.cols .body>.card{flex:0 0 max(var(--panepx),var(--panemin,280px))}
 .follow.ts-fixed.cols .body>.card,.follow.ts-fixed.cols .tab{flex:0 0 max(var(--tabpx,48px),var(--panemin,280px))}
@@ -316,7 +316,8 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       head, o.search && h('div', { class: 'search' }, q), main);
     const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     if (o.width) drawer.style.setProperty('--w', typeof o.width === 'number' ? o.width + 'px' : o.width);
-    if (Number.isFinite(o.tabPx)) drawer.style.setProperty('--tabpx', clamp(o.tabPx, 24, 600) + 'px'); // a fixed tab's size along the bar
+    const tabPx = tabPos === 'left' || tabPos === 'right' ? o.sideTabPx ?? o.tabPx : o.tabPx; // side bars have their own size; tabPx alone sets both
+    if (Number.isFinite(tabPx)) drawer.style.setProperty('--tabpx', clamp(tabPx, 24, 600) + 'px'); // a fixed tab's size along the bar
     if (panePx) drawer.style.setProperty('--panepx', clamp(o.panePx, 120, 1200) + 'px');
     if (Number.isFinite(o.paneMin)) drawer.style.setProperty('--panemin', clamp(o.paneMin, 120, 1200) + 'px'); // side-by-side panes are never narrower
     // Slide-in drawer: drag its inner edge to resize it (arrow keys when focused, double-click for the default size).
@@ -678,8 +679,35 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !/^(checkbox|range|radio|button)$/.test(t.type || ''))) return; // typing
       const c = combo(e);
       if (c === hot()) { e.preventDefault(); return api.toggle(); }
-      for (const it of items) if (it.type === 'hotkey' && it.onPress && state[it.key] === c && !isOff(it)) { e.preventDefault(); it.onPress(api, state); }
+      let used = false;
+      for (const it of items) if (it.type === 'hotkey' && it.onPress && state[it.key] === c && !isOff(it)) { e.preventDefault(); it.onPress(api, state); used = true; }
+      if (!used && isOpen && o.tabKeys !== false && (c === 'KeyQ' || c === 'KeyE')) { e.preventDefault(); e.stopPropagation(); stepTab(c === 'KeyE' ? 1 : -1); } // Q / E: previous / next tab
     };
+    // previous/next tab; with several panes on screen, from the first (back) or last (forward) of them
+    function stepTab(d) {
+      const b = [...tabs.children], on = b.map((x, i) => (x.classList.contains('on') ? i : -1)).filter((i) => i >= 0);
+      if (b.length < 2) return;
+      const i = !on.length ? (d > 0 ? 0 : b.length - 1) : d > 0 ? (Math.max(...on) + 1) % b.length : (Math.min(...on) - 1 + b.length) % b.length;
+      b[i].click();
+    }
+    // Gamepad (standard layout): LB / RB previous / next tab and B closes while open, View/Back opens and closes.
+    // Pads have no events for buttons, so poll once a frame, and only while one is connected.
+    const PAD = { 4: () => isOpen && stepTab(-1), 5: () => isOpen && stepTab(1), 1: () => isOpen && api.close(), 8: () => api.toggle() };
+    const padDown = {};
+    let padRaf = 0;
+    const padLoop = () => {
+      padRaf = 0;
+      if (destroyed) return;
+      const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+      for (const g of pads) for (const k in PAD) {
+        const id = g.index + ':' + k, down = !!g.buttons[k]?.pressed;
+        if (down && !padDown[id]) PAD[k]();
+        padDown[id] = down;
+      }
+      if (pads.length) padRaf = requestAnimationFrame(padLoop);
+    };
+    const padStart = () => { if (!padRaf) padRaf = requestAnimationFrame(padLoop); };
+    if (o.gamepad !== false && navigator.getGamepads) { root.addEventListener('gamepadconnected', padStart); padStart(); }
     root.addEventListener('keydown', onKey, true);
     // SPA resilience: if the page wipes <html>'s children, put the panel back
     const keep = new MutationObserver(() => { if (!destroyed && !host.isConnected) document.documentElement.append(host); });
@@ -734,6 +762,7 @@ summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
       destroy: () => {
         destroyed = true; keep.disconnect(); ro?.disconnect(); clearInterval(urlTimer);
         root.removeEventListener('keydown', onKey, true); root.removeEventListener('resize', onResize);
+        root.removeEventListener('gamepadconnected', padStart); cancelAnimationFrame(padRaf);
         if (typeof GM_unregisterMenuCommand === 'function') menuIds.forEach((id) => GM_unregisterMenuCommand(id));
         host.remove();
       },

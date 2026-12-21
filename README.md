@@ -63,12 +63,14 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `onChange(key, value, state, ui)` | Called after any control changes. |
 | `storageKey` | Save to `localStorage`. On load and on import, a saved value only replaces the default if it has the same type and fits the control: slider values are clamped to `min`/`max`, and dropdown and multi-select values must be among the options. |
 | `hotkey` / `hotkeyLabel` | Key combination that toggles the panel, like `'Backquote'` or `'Alt+Shift+KeyS'` (modifiers `Ctrl+Alt+Shift+Meta+` in that order, then a `KeyboardEvent.code`), and how to show it in the header. Ignored while typing in a text field. |
+| `tabKeys: false` | Turns off Q / E. By default, while the panel is open, Q and E switch to the previous / next tab (wrapping around; with side-by-side panes, past the panes on screen). Not while typing in a text field, and not when a `hotkey` control uses that key. While the panel is open, the page doesn't get Q / E. |
+| `gamepad: false` | Turns off the gamepad binds. By default, on a controller with the standard layout (Xbox-style): LB / RB switch to the previous / next tab and B closes the panel while it's open, and View (Back) opens and closes it. The page still sees those buttons, so a game that uses View gets both. |
 | `open` | Start open (first run only when `storageKey` is set). |
 | `onToggle(isOpen, ui)` | Called when it opens or closes. |
 | `status` | Gray line under the title; change it with `ui.setStatus()`. |
 | `tabs` | Where the tab bar sits: `'top'` (default), `'bottom'`, `'left'` or `'right'`. Left and right show a column of icons. `'side'` still works and means `'left'`. Tabs that don't fit scroll, with a thin scrollbar (the mouse wheel scrolls a top or bottom bar sideways). |
 | `tabSize` | `'fill'`: tabs share the bar's width, or its height on the left or right (default for top and bottom). `'fixed'`: every tab is the same small size (default for left and right). |
-| `tabPx` | Size of a fixed tab in px, 24–600: its width in a top or bottom bar (default 48), its height in a left or right bar (default 38). |
+| `tabPx` / `sideTabPx` | Size of a fixed tab in px, 24–600. `tabPx`: its width in a top or bottom bar (default 48). `sideTabPx`: its height in a left or right bar (default 38). Without `sideTabPx`, `tabPx` sets both. |
 | `tabText: true` | Show each section's name next to its icon in tabs wide enough for it (about 96 px or wider); narrower tabs keep just the icon. |
 | `panePx` | Width of every side-by-side pane in px (120–1200), while `tabSize` is `'fixed'` and `panesFollowTabs` is off. |
 | `paneMin` | Side-by-side panes are never narrower than this, in px (120–1200, default 280). Following panes (and their tabs) respect it too. |
@@ -222,7 +224,7 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 - A script people install from a link needs `@downloadURL` and `@updateURL` set to that link (the playground and example have them). Without them, a copy installed by pasting or from a file never updates: Violentmonkey says "no update found". Bump `@version` with every change, or no update is offered.
 - Every script needs its own `storageKey` and its own `hotkey`. Two scripts on one site with the same hotkey open together. The playground uses `\` and the example uses `` ` ``.
 - With `settings: true`, the keys `uiTheme`, `uiAccent`, `uiScale`, `uiHotkey` and `uiOpacity` belong to the panel. Don't use them for your own settings. Each key holds one value, so use each key once in the whole panel.
-- `mode`, `tabs`, `tabSize`, `tabPx`, `tabText`, `panePx`, `paneMin`, `panesFollowTabs`, `edge`, `columns`, `pages`, `search`, `logs`, `settings`, `storageKey` and `hotkey` are read once, in `create()`. To change them while the script runs, `destroy()` the panel and create a new one, like the template's Layout tab.
+- `mode`, `tabs`, `tabSize`, `tabPx`, `sideTabPx`, `tabText`, `panePx`, `paneMin`, `panesFollowTabs`, `edge`, `columns`, `pages`, `search`, `logs`, `settings`, `storageKey` and `hotkey` are read once, in `create()`. To change them while the script runs, `destroy()` the panel and create a new one, like the template's Layout tab.
 - Labels, options and text are set as text, never parsed as HTML. There is no HTML option, so don't build markup strings.
 - Keep settings in one flat `state` object of booleans, numbers, strings and arrays (`multi`, `palette`). Do the work in `onChange`, plus once at startup for the restored values.
 - Saved and imported values are checked against each control (slider range, dropdown options, hex colors), so don't validate them again. Do validate anything your script reads from the page.
