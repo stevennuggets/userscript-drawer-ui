@@ -1,10 +1,19 @@
 # userscript-drawer-ui
 
-A settings drawer for userscripts: a 340 px panel that slides in from the right over a dimmed, blurred page, with an icon tab bar, pill switches, sliders, dropdowns and buttons. One file, no dependencies, one global: `DrawerUI`.
+A settings panel for userscripts. One file, no dependencies, one global: `DrawerUI`.
 
-It renders inside a shadow root, so the page's CSS can't restyle it and its CSS can't touch the page. Clicks, keys and scrolls inside the drawer don't reach the page, which matters on game sites.
+- **Two shapes:** a 340 px drawer that slides in from the right over a dimmed page (default), or a floating window (`mode: 'float'`). You drag the window by its header and resize it from the corner. It can minimize to its title bar or fade while you aren't hovering over it, and it remembers where you left it. The open/close pill can also be dragged.
+- **Controls:** pill switches, sliders (optionally with a number box), dropdowns, multi-select chips, key-combination recorders, and buttons that show a spinner, ✓ or ✕.
+- **Layout:** an icon tab bar (top or side), one long scrolling list or one page per tab, and a search box that filters controls by name.
+- **Extras:** a Logs tab (timestamps, levels, filter, clear, copy), stacking toast notifications, Dark / Light / Midnight / Follow-system themes, export / import / reset of settings, and userscript-manager menu commands.
 
-Try it: open `demo.html` in a browser and press `` ` ``.
+It renders inside a shadow root, so the page's CSS can't restyle it and its CSS can't touch the page. Clicks, keys and scrolls inside it don't reach the page, which matters on game sites. It re-attaches itself if a single-page app wipes the document.
+
+Settings are saved with `GM_getValue` / `GM_setValue` when the script `@grant`s them, else in the page's `localStorage`.
+
+**Try it on any site:** with Tampermonkey or Violentmonkey installed, open [test.user.js](https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js) and click Install. On any page, click the "drawer-ui playground" pill (top right) or press `` ` ``. The playground changes nothing on the page. Its Layout tab switches between the floating window and the drawer, side and top tabs, and pages and scrolling, and the other tabs try every control, toast, log level and button state. Disable it when you're done.
+
+Or, without installing anything: open `demo.html` in a browser and press `` ` ``. `example.user.js` uses every feature, and its `// === ADD NEW FEATURES HERE ===` comment shows where to add your own tabs and controls.
 
 ## Use it in a userscript
 
@@ -13,7 +22,7 @@ Try it: open `demo.html` in a browser and press `` ` ``.
 // @name     My script
 // @match    https://example.com/*
 // @require  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/drawer-ui.js
-// @grant    none
+// @grant    none   (or GM_getValue, GM_setValue, GM_registerMenuCommand: see below)
 // ==/UserScript==
 const state = { speed: 1, mode: 'auto', enabled: true }; // your defaults
 
@@ -51,10 +60,19 @@ Without `@require` (for example a private copy), paste the contents of `drawer-u
 | `sections` | `[{ id, icon, title, open, items }]`. `open` is the first-run state; after that the user's choice is remembered. |
 | `onChange(key, value, state, ui)` | Called after any control changes. |
 | `storageKey` | Save to `localStorage`. On load, a saved value only replaces a default of the same type. |
-| `hotkey` / `hotkeyLabel` | `KeyboardEvent.code` that toggles the drawer, and how to show it in the header. Ignored while typing in a text field. |
+| `hotkey` / `hotkeyLabel` | Key combination that toggles the panel, like `'Backquote'` or `'Alt+Shift+KeyS'` (modifiers `Ctrl+Alt+Shift+Meta+` in that order, then a `KeyboardEvent.code`), and how to show it in the header. Ignored while typing in a text field. |
 | `open` | Start open (first run only when `storageKey` is set). |
 | `onToggle(isOpen, ui)` | Called when it opens or closes. |
 | `status` | Gray line under the title; change it with `ui.setStatus()`. |
+| `tabs: 'side'` | Put the icon tab bar down the left side of the drawer instead of across the top. |
+| `pages: true` | Show one section at a time: a tab switches to its section (remembered with `storageKey`) instead of scrolling to it. |
+| `mode: 'float'` | Floating window instead of the drawer: drag the header, resize from the bottom-right corner, – minimize, ◐ fade when not hovered. Position, size and both toggles are remembered. |
+| `search: true` | Search box that filters controls by label. A section whose title matches shows all its controls. |
+| `logs: true` | Adds a Logs tab. Write to it with `ui.log()`. |
+| `settings: true` | Adds a Settings tab with the theme, a recorder to rebind the panel hotkey, the fade opacity (float mode), and Export (.json download), Copy to clipboard, Import (.json) and Reset to defaults (asks first). It stores `uiTheme`, `uiHotkey` and `uiOpacity` in `state`. |
+| `theme` | `'dark'` (default), `'light'`, `'midnight'` or `'system'`. With `settings: true` this is only the first-run choice. |
+| `onUrlChange(url, ui)` | Called when the URL changes without a page load (single-page apps). Checked twice a second. |
+| `menu: false` | Don't add "Toggle …" and "Reset … position" to the userscript manager's menu (only added when the script grants `GM_registerMenuCommand`). |
 | `width`, `accent` | Drawer width (`380` or `'24rem'`) and highlight color (default `#1a9fff`). |
 | `handle: false` | Hide the closed-state pill (then open it with the hotkey or `ui.open()`). |
 
@@ -63,21 +81,39 @@ Item types (every one takes optional `info`, shown as an ⓘ tooltip):
 | `type` | Fields | Value |
 |---|---|---|
 | `toggle` | `key`, `label` | boolean |
-| `slider` | `key`, `label`, `min`, `max`, `step`, `format(v)` | number |
+| `slider` | `key`, `label`, `min`, `max`, `step`, `format(v)`, `input: true` (editable number box instead of the formatted value) | number |
 | `select` | `key`, `label`, `options` (`['a', 'b']` or `[[value, text]]`), `placeholder` (adds a `''` choice) | keeps the type of the current value: numbers stay numbers |
-| `button` | `label`, `onClick(ui, state)` | none |
+| `multi` | `key`, `label`, `options` (same forms as `select`) | array of the chosen values |
+| `hotkey` | `key`, `label`, `onPress(ui, state)` | key combination string. Click it, press keys; Backspace clears, Esc cancels. `onPress` runs when the combination is pressed anywhere on the page. |
+| `button` | `label`, `onClick(ui, state)`, `confirm` (question to ask first) | none. If `onClick` returns a promise, the button shows a spinner until it settles, then ✓. If it throws, the button shows ✕ and the error goes to a toast and the log. |
+| `log` | none | none. The log viewer, if you want it somewhere other than the `logs: true` tab. |
 | `text` | `text` (string, or `(state) => string`) | none |
 
 Any control may also have its own `onChange(value, state, ui)`.
 
-`ui` methods: `open()`, `close()`, `toggle()`, `isOpen()`, `render()` (redraw after you change `state` or the item lists in code), `setStatus(text)`, `destroy()`. Also `ui.state` and `ui.host` (the element holding the shadow root).
+`ui` methods:
 
-Closing: Esc, clicking the dimmed page, or the hotkey. Closing hands the keyboard back to the page.
+- `open()`, `close()`, `toggle()`, `isOpen()`
+- `render()`: save and redraw after you change `state` or the item lists in code
+- `setStatus(text)`
+- `log(text, level)`: `level` is `'info'` (default), `'warn'`, `'error'` or `'success'`. Keeps the last 500 lines, in memory only.
+- `clearLog()`
+- `toast(text, level, ms)`: corner notification, 4 s by default; `ms: 0` keeps it until clicked. Hovering pauses it.
+- `confirm(question)`: resolves to `true`/`false` from an in-panel dialog
+- `resetPosition()`: put the window and the pill back in their corners
+- `destroy()`
+
+Also `ui.state` and `ui.host` (the element holding the shadow root).
+
+`DrawerUI.storage.get(key, default)` / `.set(key, value)` / `.remove(key)` is the same GM-or-localStorage store, for your script's own data.
+
+Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closing hands the keyboard back to the page.
 
 ## For AI assistants
 
 - Labels, options and text are set as text, never parsed as HTML. There is no HTML option, so don't build markup strings.
-- Keep settings in one flat `state` object of booleans, numbers and strings. Do the work in `onChange`, plus once at startup for the restored values.
+- Keep settings in one flat `state` object of booleans, numbers, strings and (for `multi`) arrays. Do the work in `onChange`, plus once at startup for the restored values.
 - Don't query the drawer with `document.querySelector`: it lives in `ui.host.shadowRoot`.
-- After changing `state` from code, call `ui.render()`.
+- After changing `state` from code, call `ui.render()`: it saves and redraws.
+- Report progress with `ui.log()` and `ui.toast()`. Let a long button action return a promise instead of managing its own spinner.
 - Check changes with `test.html`. Open it in a browser, or run it headless, and read the PASS/FAIL lines: `msedge --headless=new --dump-dom test.html` (Chrome works the same way). It should end with `0 failed`.

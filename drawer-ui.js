@@ -1,65 +1,123 @@
-// drawer-ui.js: a right-side settings drawer for userscripts. No dependencies, one global: DrawerUI.
+// drawer-ui.js: a settings panel for userscripts. No dependencies, one global: DrawerUI.
+// A slide-in drawer by default, or a floating window (mode: 'float') you can drag, resize, minimize and fade.
 // Lives in a shadow root, so page CSS can't restyle it and its CSS can't touch the page.
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.2.0';
 
+  // Themes are sets of CSS custom properties on the shadow host; --ov is the "r,g,b" of hover/border overlays.
+  const LIGHT = '--bg:rgba(246,247,250,.97);--fg:#15181e;--mut:#5d6675;--ov:0,0,0;--trk:#c6ccd6;--in:#fff;--in2:#e9ecf1;--opt:#fff;--knob:#fff';
   const CSS = `
-:host{all:initial}
+:host{all:initial;--bg:rgba(26,29,36,.94);--fg:#fff;--mut:#9aa3b2;--ov:255,255,255;--trk:#3a404c;--in:#252a33;--in2:#2e3440;--opt:#1a1d24;--knob:#dfe3ea}
+:host([data-theme=light]){${LIGHT}}
+@media (prefers-color-scheme:light){:host([data-theme=system]){${LIGHT}}}
+:host([data-theme=midnight]){--bg:rgba(0,0,0,.96);--mut:#8a93a3;--trk:#2a2e36;--in:#0c0e12;--in2:#181b21;--opt:#000}
 *{box-sizing:border-box}
 .dim{position:fixed;inset:0;z-index:2147483645;background:rgba(6,8,12,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s ease}
 .dim.on{opacity:1;pointer-events:auto}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:var(--w,340px);max-width:100vw;z-index:2147483647;display:flex;flex-direction:column;background:rgba(26,29,36,.94);color:#fff;font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;border-left:1px solid rgba(255,255,255,.08);box-shadow:-12px 0 32px rgba(0,0,0,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateX(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:var(--w,340px);max-width:100vw;z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;border-left:1px solid rgba(var(--ov),.08);box-shadow:-12px 0 32px rgba(0,0,0,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transform:translateX(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s}
 .drawer.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
-.head{padding:16px 18px 12px;border-bottom:1px solid rgba(255,255,255,.06)}
-.title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:600;font-size:15px}
-.muted{color:#9aa3b2;font-size:12.5px;font-weight:400}
+.drawer.float{top:56px;bottom:auto;height:var(--h,480px);max-height:100vh;min-width:240px;min-height:140px;border:1px solid rgba(var(--ov),.1);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.45);overflow:hidden;resize:both;transform:scale(.97);opacity:0;transition:transform .18s,opacity .18s,visibility 0s linear .18s}
+.drawer.float.open{transform:none;opacity:1;transition:transform .18s,opacity .18s}
+.float .head{cursor:move;touch-action:none}
+.float.min{height:auto!important;min-height:0;resize:none}
+.min .main,.min .search{display:none}
+.float.ghost.open:not(:hover):not(:focus-within){opacity:var(--ghost,.35)}
+.head{padding:14px 12px 12px 18px;border-bottom:1px solid rgba(var(--ov),.06)}
+.title{display:flex;align-items:center;gap:6px;font-weight:600;font-size:15px}
+.name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.muted{color:var(--mut);font-size:12.5px;font-weight:400}
 .status{margin-top:4px}
 .status:empty{display:none}
-.tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06)}
-.tab{flex:1;height:38px;border:0;border-radius:8px;background:transparent;color:#9aa3b2;font:17px system-ui,sans-serif;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s}
-.tab:hover{background:rgba(255,255,255,.07)}
+.wbtn{flex:none;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--mut);font:15px/1 system-ui,sans-serif;cursor:pointer;transition:background .15s,color .15s}
+.wbtn:hover{background:rgba(var(--ov),.1);color:var(--fg)}
+.wbtn.on{color:var(--accent,#1a9fff)}
+.search{padding:8px 10px;border-bottom:1px solid rgba(var(--ov),.06)}
+.q,.num{width:100%;padding:7px 10px;border-radius:8px;border:1px solid rgba(var(--ov),.08);background:var(--in);color:var(--fg);font:inherit;outline:none}
+.q:focus,.num:focus{border-color:var(--accent,#1a9fff)}
+.num{width:76px;padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums}
+.tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid rgba(var(--ov),.06)}
+.tab{flex:1;height:38px;border:0;border-radius:8px;background:transparent;color:var(--mut);font:17px system-ui,sans-serif;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s}
+.tab:hover{background:rgba(var(--ov),.07)}
 .tab:active{transform:scale(.94)}
-.tab.on{background:rgba(255,255,255,.12);box-shadow:inset 0 -2px 0 var(--accent,#1a9fff)}
-.body{flex:1;overflow:auto;padding:10px 10px 18px;scrollbar-width:thin;scrollbar-color:#3a404c transparent}
-.card{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);border-radius:10px;margin:0 0 8px;overflow:hidden}
-summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;font-weight:600;cursor:pointer;transition:background .15s}
+.tab.on{background:rgba(var(--ov),.12);box-shadow:inset 0 -2px 0 var(--accent,#1a9fff)}
+.main{flex:1;min-height:0;display:flex;flex-direction:column}
+.side .main{flex-direction:row}
+.side .tabs{flex-direction:column;padding:10px 6px;border-bottom:0;border-right:1px solid rgba(var(--ov),.06);overflow:auto}
+.side .tab{flex:none;width:40px}
+.side .tab.on{box-shadow:inset 2px 0 0 var(--accent,#1a9fff)}
+.body{flex:1;overflow:auto;padding:10px 10px 18px;scrollbar-width:thin;scrollbar-color:var(--trk) transparent}
+.empty{padding:24px;text-align:center;color:var(--mut)}
+.card{background:rgba(var(--ov),.035);border:1px solid rgba(var(--ov),.06);border-radius:10px;margin:0 0 8px;overflow:hidden}
+summary,.phead{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;font-weight:600}
+summary{cursor:pointer;transition:background .15s}
 summary::-webkit-details-marker{display:none}
-summary::after{content:'';margin-left:auto;width:7px;height:7px;border:solid #9aa3b2;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+summary::after{content:'';margin-left:auto;width:7px;height:7px;border:solid var(--mut);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
 details[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
-summary:hover{background:rgba(255,255,255,.05)}
-.row,.pad{border-top:1px solid rgba(255,255,255,.05)}
+summary:hover{background:rgba(var(--ov),.05)}
+.row,.pad,.log{border-top:1px solid rgba(var(--ov),.05)}
 .card>:first-child{border-top:0}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;cursor:pointer;transition:background .15s}
-.row:hover,.row:focus-within{background:rgba(255,255,255,.055)}
+.row:hover,.row:focus-within{background:rgba(var(--ov),.055)}
 .row.col{flex-direction:column;align-items:stretch;gap:8px}
 .pad{padding:10px 14px}
 .pad+.pad.btns{border-top:0;padding-top:0}
-.line{display:flex;justify-content:space-between;gap:8px}
-.val{color:#9aa3b2;font-weight:500;font-variant-numeric:tabular-nums}
-.i{color:#9aa3b2;cursor:help}
-.sw{appearance:none;-webkit-appearance:none;flex:none;width:40px;height:22px;margin:0;border-radius:11px;background:#3a404c;position:relative;cursor:pointer;transition:background .2s}
-.sw::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#dfe3ea;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.val{color:var(--mut);font-weight:500;font-variant-numeric:tabular-nums}
+.i{color:var(--mut);cursor:help}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:40px;height:22px;margin:0;border-radius:11px;background:var(--trk);position:relative;cursor:pointer;transition:background .2s}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--knob);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
 .sw:checked{background:var(--accent,#1a9fff)}
 .sw:checked::after{transform:translateX(18px);background:#fff}
 input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:20px;margin:0;background:transparent;cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--accent,#1a9fff) var(--p,0%),#3a404c var(--p,0%))}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--accent,#1a9fff) var(--p,0%),var(--trk) var(--p,0%))}
 input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(26,159,255,.35);transition:transform .12s}
 input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
-input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#3a404c}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--trk)}
 input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--accent,#1a9fff)}
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(26,159,255,.35)}
-select{width:100%;appearance:none;-webkit-appearance:none;padding:8px 30px 8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:#252a33 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa3b2' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;color:#fff;font:inherit;cursor:pointer;transition:border-color .15s,background-color .15s}
-select:hover{background-color:#2e3440;border-color:rgba(255,255,255,.16)}
-option{background:#1a1d24}
-.btn{display:block;width:100%;margin:0;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:#252a33;color:#fff;font:inherit;text-align:left;cursor:pointer;transition:background .15s,transform .08s}
-.btn:hover{background:#2e3440}
+select{width:100%;appearance:none;-webkit-appearance:none;padding:8px 30px 8px 10px;border-radius:8px;border:1px solid rgba(var(--ov),.08);background:var(--in) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa3b2' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;color:var(--fg);font:inherit;cursor:pointer;transition:border-color .15s,background-color .15s}
+select:hover{background-color:var(--in2);border-color:rgba(var(--ov),.16)}
+option{background:var(--opt);color:var(--fg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip,.key,.mini{padding:5px 11px;border-radius:999px;border:1px solid rgba(var(--ov),.1);background:var(--in);color:var(--fg);font:inherit;font-size:12.5px;cursor:pointer;transition:background .15s,border-color .15s}
+.chip:hover,.key:hover,.mini:hover{background:var(--in2)}
+.chip[aria-pressed=true]{background:var(--accent,#1a9fff);border-color:transparent;color:#fff}
+.key{flex:none;min-width:84px;border-radius:6px;font-family:ui-monospace,Consolas,monospace}
+.key.rec{border-color:var(--accent,#1a9fff);color:var(--accent,#1a9fff)}
+.mini{border-radius:8px}
+.mini.danger{background:#d64545;border-color:transparent;color:#fff}
+.btn{position:relative;display:block;width:100%;margin:0;padding:10px 34px 10px 12px;border-radius:8px;border:1px solid rgba(var(--ov),.08);background:var(--in);color:var(--fg);font:inherit;text-align:left;cursor:pointer;transition:background .15s,transform .08s,opacity .15s}
+.btn:hover{background:var(--in2)}
 .btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.6;cursor:progress}
+.btn.busy::after{content:'';position:absolute;right:12px;top:50%;width:14px;height:14px;margin-top:-7px;border:2px solid var(--mut);border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+.btn.ok::after,.btn.err::after{position:absolute;right:13px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--c)}
+.btn.ok::after{content:'✓'}
+.btn.err::after{content:'✕'}
+.info{--c:#4aa8ff}.warn{--c:#f5b942}.error,.err{--c:#ff5c5c}.success,.ok{--c:#3ecf8e}
+.logbar{display:flex;gap:6px}
+.logbar .q{flex:1;padding:5px 10px}
+.log{max-height:50vh;min-height:60px;overflow:auto;padding:6px 14px 10px;font:12px/1.55 ui-monospace,Consolas,monospace;user-select:text;scrollbar-width:thin}
+.log div{white-space:pre-wrap;word-break:break-word}
+.log time{color:var(--mut)}
+.lv{color:var(--c)}
+.toasts{position:fixed;right:16px;bottom:16px;z-index:2147483647;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;position:relative;overflow:hidden;max-width:320px;padding:10px 14px 12px;border-radius:10px;border:1px solid rgba(var(--ov),.1);border-left:3px solid var(--c);background:var(--bg);color:var(--fg);font:13.5px/1.35 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer;animation:tin .2s ease-out}
+.toast i{position:absolute;left:0;bottom:0;width:100%;height:3px;background:var(--c);transform-origin:left;animation:bar linear forwards}
+.toast:hover i{animation-play-state:paused}
+.modal{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(6,8,12,.45)}
+.box{width:min(320px,90vw);padding:18px;border-radius:12px;border:1px solid rgba(var(--ov),.1);background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.box p{margin:0 0 16px}
+.acts{display:flex;justify-content:flex-end;gap:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes bar{to{transform:scaleX(0)}}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
 :focus-visible{outline:2px solid var(--accent,#1a9fff);outline-offset:2px}
-summary:focus-visible{outline-offset:-2px;background:rgba(255,255,255,.07)}
-.handle{position:fixed;top:12px;right:12px;z-index:2147483647;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(26,29,36,.9);color:#fff;font:600 12.5px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);transition:opacity .2s,transform .2s,background .15s}
-.handle:hover{background:rgba(40,45,56,.95)}
+summary:focus-visible{outline-offset:-2px;background:rgba(var(--ov),.07)}
+.handle{position:fixed;top:12px;right:12px;z-index:2147483647;padding:7px 12px;border-radius:999px;border:1px solid rgba(var(--ov),.1);background:var(--bg);color:var(--fg);font:600 12.5px system-ui,sans-serif;cursor:pointer;touch-action:none;box-shadow:0 4px 14px rgba(0,0,0,.35);transition:opacity .2s,transform .2s,background .15s}
+.handle:hover{background:var(--in2)}
 .handle.hide,.handle.off{opacity:0;pointer-events:none;transform:translateX(8px)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}`;
 
@@ -76,43 +134,154 @@ summary:focus-visible{outline-offset:-2px;background:rgba(255,255,255,.07)}
     e.append(...kids.flat(Infinity).filter((x) => x != null && x !== false).map((x) => (x instanceof Node ? x : String(x))));
     return e;
   }
+
+  // Storage: GM_getValue/GM_setValue when the userscript @grants them, else localStorage. Values must be JSON-able.
+  const gm = () => typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
+  const storage = {
+    get(k, d) {
+      try {
+        if (gm()) { const v = GM_getValue(k); if (v !== undefined) return v; } // not there: maybe saved before the script had GM_*, so try localStorage
+        const s = localStorage.getItem(k);
+        return s == null ? d : JSON.parse(s);
+      } catch { return d; }
+    },
+    set(k, v) { try { if (gm()) GM_setValue(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked: settings just won't survive a reload */ } },
+    remove(k) { try { if (typeof GM_deleteValue === 'function') GM_deleteValue(k); localStorage.removeItem(k); } catch { /* blocked */ } },
+  };
+
   const KEYS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'keydown', 'keyup', 'wheel', 'contextmenu'];
+  const LEVELS = ['info', 'warn', 'error', 'success'];
+  const SYM = { Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/' };
+  // A key combination is stored as 'Ctrl+Alt+Shift+Meta+<KeyboardEvent.code>' (modifiers optional, in that order)
+  const combo = (e) => [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta', e.code].filter(Boolean).join('+');
+  const keyLabel = (c) => c.split('+').map((k) => SYM[k] || k.replace(/^Key|^Digit/, '')).join('+');
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
   const reduced = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const CSS_escape = (x) => (root.CSS?.escape ? root.CSS.escape(x) : String(x).replace(/["\\]/g, '\\$&'));
 
   function create(o) {
     if (!o || !o.title) throw new Error('DrawerUI.create: title is required');
-    const state = o.state || {}, sections = o.sections || [];
-    const items = [...(o.items || []), ...sections.flatMap((s) => s.items || [])], keys = items.filter((it) => it.key).map((it) => it.key);
-    for (const it of items) if (it.key && !(it.key in state)) state[it.key] = it.type === 'toggle' ? false : it.type === 'slider' ? it.min ?? 0 : '';
-    let saved = null;
-    if (o.storageKey) try { saved = JSON.parse(localStorage.getItem(o.storageKey) || 'null'); } catch { saved = null; }
-    if (saved && saved.values) for (const k of keys) if (k in saved.values && typeof saved.values[k] === typeof state[k]) state[k] = saved.values[k];
-    const open = {};
-    for (const s of sections) open[s.id] = saved?.sections?.[s.id] ?? !!s.open;
-    let isOpen = saved?.open ?? !!o.open, status = o.status || '', destroyed = false;
-    const save = () => {
-      if (!o.storageKey) return;
-      try { localStorage.setItem(o.storageKey, JSON.stringify({ values: Object.fromEntries(keys.map((k) => [k, state[k]])), sections: open, open: isOpen })); } catch { /* storage full or blocked: settings just won't survive a reload */ }
-    };
+    const state = o.state || {}, sections = o.sections || [], float = o.mode === 'float';
 
+    // Built-in tabs, shown after the script's own sections
+    const builtin = [];
+    if (o.logs) builtin.push({ id: '_logs', icon: '📜', title: 'Logs', items: [{ type: 'log', label: 'Logs' }] });
+    if (o.settings) {
+      state.uiTheme ??= o.theme || 'dark'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35;
+      builtin.push({ id: '_settings', icon: '🛠️', title: 'Settings', items: [
+        { type: 'select', key: 'uiTheme', label: 'Theme', options: [['dark', 'Dark'], ['light', 'Light'], ['midnight', 'Midnight (OLED)'], ['system', 'Follow system']] },
+        { type: 'hotkey', key: 'uiHotkey', label: 'Open / close panel' },
+        ...(float ? [{ type: 'slider', key: 'uiOpacity', label: 'Faded opacity (◐)', min: 10, max: 100, step: 5, input: true }] : []),
+        { type: 'button', label: 'Export settings (.json)', onClick: () => exportJson() },
+        { type: 'button', label: 'Copy settings to clipboard', onClick: () => copyText(JSON.stringify({ values: values() }, null, 2)) },
+        { type: 'button', label: 'Import settings (.json)…', onClick: () => importJson() },
+        { type: 'button', label: 'Reset everything to defaults', confirm: 'Reset every setting, and the panel layout, to defaults?', onClick: () => reset() },
+      ] });
+    }
+    const secs = () => [...sections, ...builtin];
+
+    const items = [...(o.items || []), ...secs().flatMap((s) => s.items || [])];
+    const byKey = Object.fromEntries(items.filter((it) => it.key).map((it) => [it.key, it])), keys = Object.keys(byKey);
+    for (const it of items) if (it.key && !(it.key in state)) state[it.key] = it.type === 'toggle' ? false : it.type === 'slider' ? it.min ?? 0 : it.type === 'multi' ? [] : '';
+    const defaults = structuredClone(Object.fromEntries(keys.map((k) => [k, state[k]])));
+    const same = (a, b) => typeof a === typeof b && Array.isArray(a) === Array.isArray(b); // saved/imported values must match the default's type
+    const saved = o.storageKey ? storage.get(o.storageKey, null) : null;
+    if (saved?.values) for (const k of keys) if (k in saved.values && same(saved.values[k], state[k])) state[k] = saved.values[k];
+    const open = {};
+    for (const s of secs()) open[s.id] = saved?.sections?.[s.id] ?? !!s.open;
+    const okPos = (p) => (p && typeof p === 'object' ? p : null);
+    const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost }; // floating window and pill layout
+    let page = saved?.page, isOpen = saved?.open ?? !!o.open, status = o.status || '', destroyed = false, query = '', dragged = 0;
+    const values = () => Object.fromEntries(keys.map((k) => [k, state[k]]));
+    const save = () => { if (o.storageKey) storage.set(o.storageKey, { values: values(), sections: open, page, open: isOpen, ...win }); };
+    const hot = () => (o.settings ? state.uiHotkey : o.hotkey) || '';
+
+    // --- DOM ---
     const host = h('div', { 'data-drawer-ui': o.title }), sh = host.attachShadow({ mode: 'open' });
-    const SYM = { Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/' };
-    const hint = o.hotkey ? `${o.hotkeyLabel || SYM[o.hotkey] || o.hotkey.replace(/^Key|^Digit/, '')} or Esc closes` : 'Esc closes';
     const dim = h('div', { class: 'dim', onclick: () => api.close() });
-    const handle = h('button', { type: 'button', class: 'handle' + (o.handle === false ? ' off' : ''), onclick: () => api.open() }, o.title);
-    const statusEl = h('div', { class: 'muted status' }, status);
+    const handle = h('button', { type: 'button', class: 'handle' + (o.handle === false ? ' off' : ''), onclick: () => Date.now() - dragged > 250 && api.open() }, o.title);
+    const statusEl = h('div', { class: 'muted status' }, status), hintEl = h('span', { class: 'muted' });
+    const wbtn = (icon, title, fn) => h('button', { type: 'button', class: 'wbtn', title, 'aria-label': title, onclick: fn }, icon);
+    const minBtn = float && wbtn('–', 'Minimize', () => { win.min = !win.min; save(); layout(); });
+    const ghostBtn = float && wbtn('◐', 'Fade when not hovered', () => { win.ghost = !win.ghost; save(); layout(); });
+    const head = h('div', { class: 'head' }, h('div', { class: 'title' }, h('span', { class: 'name' }, o.title), hintEl, minBtn, ghostBtn, wbtn('✕', 'Close', () => api.close())), statusEl);
+    const q = h('input', { type: 'search', class: 'q', placeholder: 'Search…', 'aria-label': 'Search settings', oninput: () => { query = q.value.trim().toLowerCase(); body.scrollTop = 0; render(); } });
     const tabs = h('nav', { class: 'tabs', 'aria-label': 'Sections' }), body = h('div', { class: 'body' });
-    const drawer = h('div', { class: 'drawer', role: 'dialog', 'aria-label': o.title },
-      h('div', { class: 'head' }, h('div', { class: 'title' }, o.title, h('span', { class: 'muted' }, hint)), statusEl), tabs, body);
+    const drawer = h('div', { class: 'drawer' + (o.tabs === 'side' ? ' side' : '') + (float ? ' float' : ''), role: 'dialog', 'aria-label': o.title },
+      head, o.search && h('div', { class: 'search' }, q), h('div', { class: 'main' }, tabs, body));
+    const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     if (o.width) drawer.style.setProperty('--w', typeof o.width === 'number' ? o.width + 'px' : o.width);
     if (o.accent) host.style.setProperty('--accent', o.accent);
-    sh.append(h('style', {}, CSS), dim, handle, drawer);
+    sh.append(h('style', {}, CSS), dim, handle, drawer, toasts);
 
-    const set = (it, v) => { state[it.key] = v; save(); it.onChange?.(v, state, api); o.onChange?.(it.key, v, state, api); };
+    // --- window layout: position, size, minimize, fade, theme ---
+    function place(el, p) { // move el to p.x/p.y, kept on screen; no p: back to its CSS corner
+      if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y)) { el.style.left = el.style.top = el.style.right = ''; return; }
+      const x = clamp(p.x, 0, innerWidth - Math.min(el.offsetWidth, innerWidth)), y = clamp(p.y, 0, innerHeight - Math.min(el.offsetHeight, 40));
+      Object.assign(el.style, { left: x + 'px', top: y + 'px', right: 'auto' });
+    }
+    function layout() {
+      host.dataset.theme = state.uiTheme || o.theme || 'dark';
+      const hk = hot();
+      hintEl.textContent = hk ? `${(hk === o.hotkey && o.hotkeyLabel) || keyLabel(hk)} or Esc` : 'Esc closes';
+      if (float) {
+        drawer.classList.toggle('min', win.min); minBtn.classList.toggle('on', win.min);
+        drawer.classList.toggle('ghost', win.ghost); ghostBtn.classList.toggle('on', win.ghost);
+        drawer.style.setProperty('--ghost', (state.uiOpacity ?? 35) / 100);
+        drawer.style.width = win.pos?.w ? win.pos.w + 'px' : '';
+        drawer.style.height = win.pos?.h ? win.pos.h + 'px' : '';
+        place(drawer, win.pos);
+      }
+      place(handle, win.hpos);
+    }
+    function draggable(grip, el, key) {
+      grip.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || (e.target !== grip && e.target.closest('button,input,select'))) return;
+        const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+        let moved = false;
+        const move = (ev) => {
+          if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return; // a click, not a drag yet
+          moved = true;
+          place(el, { x: ev.clientX - dx, y: ev.clientY - dy });
+        };
+        const up = () => {
+          for (const [t, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) grip.removeEventListener(t, f);
+          if (!moved) return;
+          dragged = Date.now(); // the click that ends a drag must not open or toggle anything
+          win[key] = { ...win[key], x: parseFloat(el.style.left), y: parseFloat(el.style.top) };
+          save();
+        };
+        try { grip.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
+        for (const [t, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) grip.addEventListener(t, f);
+      });
+    }
+    draggable(handle, handle, 'hpos');
+    if (float) draggable(head, drawer, 'pos');
+    let sized = null; // last size seen, so only a real resize (CSS resize grip) is saved
+    const ro = !float || !root.ResizeObserver ? null : new ResizeObserver(() => {
+      const s = { w: drawer.offsetWidth, h: drawer.offsetHeight };
+      if (win.min || !isOpen || !sized || (s.w === sized.w && s.h === sized.h)) { if (!win.min) sized = s; return; }
+      sized = s; win.pos = { ...win.pos, ...s }; save();
+    });
+    ro?.observe(drawer);
+    const onResize = () => { if (float) place(drawer, win.pos); place(handle, win.hpos); };
+    root.addEventListener('resize', onResize);
+
+    // --- controls ---
+    const set = (it, v) => { state[it.key] = v; save(); layout(); it.onChange?.(v, state, api); o.onChange?.(it.key, v, state, api); };
     const paint = (r) => r.style.setProperty('--p', `${((r.value - r.min) / (r.max - r.min || 1)) * 100}%`);
     const fmt = (it, v) => (it.format ? it.format(v) : String(v));
     const tip = (it) => (it.info ? h('span', { class: 'i', title: it.info }, ' ⓘ') : null);
     const blur = (e) => e.target.blur(); // hand the keyboard back to the page (games) after a click on a switch or a pick from a list
+    let recording = null; // { it, b } while a hotkey button waits for a key combination
+    const showKey = (it, b) => { const rec = recording?.b === b; b.textContent = rec ? 'Press keys…' : state[it.key] ? keyLabel(state[it.key]) : 'None'; b.classList.toggle('rec', rec); };
+    const logs = [];
+    let logList = null, logFilter = '';
+    const stamp = (l) => l.t.toTimeString().slice(0, 8);
+    const logText = (l) => `[${stamp(l)}] ${l.level.toUpperCase()} ${l.msg}`;
+    const logMatch = (l) => !logFilter || logText(l).toLowerCase().includes(logFilter);
+    const logRow = (l) => h('div', { class: l.level }, h('time', {}, stamp(l)), ' ', h('b', { class: 'lv' }, l.level.toUpperCase()), ' ', l.msg);
+
     function control(it) {
       const v = state[it.key];
       if (it.type === 'toggle') {
@@ -120,11 +289,14 @@ summary:focus-visible{outline-offset:-2px;background:rgba(255,255,255,.07)}
           h('input', { type: 'checkbox', class: 'sw', checked: !!v, onchange: (e) => { set(it, e.target.checked); blur(e); } }));
       }
       if (it.type === 'slider') {
-        const val = h('b', { class: 'val' }, fmt(it, v));
-        const r = h('input', { type: 'range', min: it.min ?? 0, max: it.max ?? 100, step: it.step ?? 1 });
-        r.value = v; paint(r);
-        r.addEventListener('input', () => { set(it, +r.value); val.textContent = fmt(it, state[it.key]); paint(r); });
-        return h('label', { class: 'row col', title: it.info }, h('span', { class: 'line' }, h('span', {}, it.label, tip(it)), val), r);
+        const min = it.min ?? 0, max = it.max ?? 100, step = it.step ?? 1;
+        const r = h('input', { type: 'range', min, max, step, 'aria-label': it.label });
+        const val = it.input ? h('input', { type: 'number', class: 'num', min, max, step, 'aria-label': it.label }) : h('b', { class: 'val' });
+        const show = () => { r.value = state[it.key]; paint(r); if (it.input) val.value = state[it.key]; else val.textContent = fmt(it, state[it.key]); };
+        r.addEventListener('input', () => { set(it, +r.value); show(); });
+        if (it.input) val.addEventListener('change', () => { if (val.value !== '' && Number.isFinite(+val.value)) set(it, clamp(+val.value, min, max)); show(); });
+        show();
+        return h(it.input ? 'div' : 'label', { class: 'row col', title: it.info }, h('span', { class: 'line' }, h('span', {}, it.label, tip(it)), val), r);
       }
       if (it.type === 'select') {
         const opts = [...(it.placeholder != null ? [['', it.placeholder]] : []), ...(it.options || []).map((x) => (Array.isArray(x) ? x : [x, x]))];
@@ -132,33 +304,128 @@ summary:focus-visible{outline-offset:-2px;background:rgba(255,255,255,.07)}
           opts.map(([ov, t]) => h('option', { value: ov, selected: String(v) === String(ov) }, t)));
         return h('label', { class: 'row col', title: it.info }, h('span', {}, it.label, tip(it)), s);
       }
-      if (it.type === 'button') return h('div', { class: 'pad btns' }, h('button', { type: 'button', class: 'btn', title: it.info, onclick: () => it.onClick?.(api, state) }, it.label));
+      if (it.type === 'multi') {
+        const cur = () => (Array.isArray(state[it.key]) ? state[it.key] : []);
+        return h('div', { class: 'row col', title: it.info }, h('span', {}, it.label, tip(it)), h('div', { class: 'chips' },
+          (it.options || []).map((x) => (Array.isArray(x) ? x : [x, x])).map(([ov, t]) => {
+            const c = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(cur().includes(ov)), onclick: (e) => {
+              set(it, cur().includes(ov) ? cur().filter((x) => x !== ov) : [...cur(), ov]);
+              c.setAttribute('aria-pressed', String(cur().includes(ov))); blur(e);
+            } }, t);
+            return c;
+          })));
+      }
+      if (it.type === 'hotkey') {
+        const b = h('button', { type: 'button', class: 'key', onclick: () => {
+          const prev = recording;
+          recording = prev?.b === b ? null : { it, b };
+          if (prev) showKey(prev.it, prev.b);
+          showKey(it, b);
+        } });
+        showKey(it, b);
+        return h('div', { class: 'row', title: it.info || 'Click, then press a key combination. Backspace clears, Esc cancels.' }, h('span', {}, it.label, tip(it)), b);
+      }
+      if (it.type === 'button') {
+        // onClick may return a promise: spinner while it runs, then ✓, or ✕ plus an error toast if it throws
+        const b = h('button', { type: 'button', class: 'btn', title: it.info, onclick: async () => {
+          if (b.disabled || (it.confirm && !(await api.confirm(it.confirm)))) return;
+          b.disabled = true; b.classList.remove('ok', 'err'); b.classList.add('busy');
+          let done = 'ok';
+          try { await it.onClick?.(api, state); } catch (err) {
+            done = 'err';
+            api.toast(err?.message || String(err), 'error'); api.log(`${it.label}: ${err?.message || err}`, 'error');
+          }
+          b.disabled = false; b.classList.replace('busy', done);
+          setTimeout(() => b.classList.remove(done), 1200);
+        } }, it.label);
+        return h('div', { class: 'pad btns' }, b);
+      }
       if (it.type === 'text') return h('div', { class: 'pad muted' }, typeof it.text === 'function' ? it.text(state) : it.text);
+      if (it.type === 'log') {
+        const list = h('div', { class: 'log', role: 'log' }, logs.filter(logMatch).map(logRow));
+        logList = list;
+        requestAnimationFrame(() => (list.scrollTop = list.scrollHeight));
+        return [h('div', { class: 'pad logbar' },
+          h('input', { type: 'search', class: 'q', placeholder: 'Filter logs…', 'aria-label': 'Filter logs', value: logFilter, oninput: (e) => {
+            logFilter = e.target.value.toLowerCase(); list.replaceChildren(...logs.filter(logMatch).map(logRow));
+          } }),
+          h('button', { type: 'button', class: 'mini', onclick: () => api.clearLog() }, 'Clear'),
+          h('button', { type: 'button', class: 'mini', onclick: () => copyText(logs.map(logText).join('\n')).catch((err) => api.toast(`Copy failed: ${err.message}`, 'error')) }, 'Copy')),
+        list];
+      }
       throw new Error(`DrawerUI: unknown item type "${it.type}"`);
     }
-    const CSS_escape = (x) => (root.CSS?.escape ? root.CSS.escape(x) : String(x).replace(/["\\]/g, '\\$&'));
+
+    // --- settings file: export, import, reset ---
+    async function copyText(text) {
+      if (typeof GM_setClipboard === 'function') GM_setClipboard(text);
+      else await navigator.clipboard.writeText(text); // throws on non-https pages; the caller shows the error
+      api.toast('Copied to clipboard', 'success');
+    }
+    function exportJson() {
+      const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ values: values() }, null, 2)], { type: 'application/json' })), download: `${o.storageKey || o.title}-settings.json` });
+      sh.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function importJson() {
+      const f = h('input', { type: 'file', accept: '.json,application/json', onchange: async () => {
+        try {
+          const data = JSON.parse(await f.files[0].text());
+          const vals = data && typeof data.values === 'object' ? data.values : data;
+          if (!vals || typeof vals !== 'object') throw new Error('not a settings file');
+          const ok = keys.filter((k) => k in vals && same(vals[k], state[k]));
+          for (const k of ok) set(byKey[k], vals[k]);
+          render();
+          api.toast(`Imported ${ok.length} setting${ok.length === 1 ? '' : 's'}`, 'success');
+        } catch (err) { api.toast(`Import failed: ${err.message}`, 'error'); }
+      } });
+      f.click();
+    }
+    function reset() {
+      for (const k of keys) set(byKey[k], structuredClone(defaults[k]));
+      Object.assign(win, { pos: null, hpos: null, min: false, ghost: false });
+      for (const s of secs()) open[s.id] = !!s.open;
+      page = undefined; query = q.value = '';
+      save(); layout(); render();
+      api.toast('Reset to defaults', 'success');
+    }
+
+    // --- sections, tabs, search ---
     const markTab = () => {
-      if (!host.isConnected) return; // nothing has a position yet
-      const top = body.getBoundingClientRect().top + 12;
-      let on = null;
-      for (const d of body.querySelectorAll('details')) if (d.getBoundingClientRect().top <= top) on = d.dataset.id;
+      let on = page;
+      if (!o.pages) {
+        if (!host.isConnected) return; // nothing has a position yet
+        const top = body.getBoundingClientRect().top + 12;
+        for (const d of body.querySelectorAll('details')) if (d.getBoundingClientRect().top <= top) on = d.dataset.id;
+      }
       for (const b of tabs.children) b.classList.toggle('on', b.dataset.id === on);
     };
+    const hit = (it) => [it.label, typeof it.text === 'string' && it.text].some((x) => x && String(x).toLowerCase().includes(query));
     function render() {
-      const scroll = body.scrollTop;
-      tabs.replaceChildren(...(sections.length > 1 ? sections.map((s) => h('button', { type: 'button', class: 'tab', title: s.title, 'aria-label': s.title, 'data-id': s.id, onclick: () => {
+      const scroll = body.scrollTop, all = secs();
+      if (!o.pages) page = undefined;
+      else if (!all.some((s) => s.id === page)) page = all[0]?.id; // first run, or the saved page is gone
+      tabs.replaceChildren(...(all.length > 1 ? all.map((s) => h('button', { type: 'button', class: 'tab', title: s.title, 'aria-label': s.title, 'data-id': s.id, onclick: () => {
+        if (query) { query = q.value = ''; render(); }
+        if (o.pages) { page = s.id; save(); body.scrollTop = 0; return render(); }
         const d = body.querySelector(`details[data-id="${CSS_escape(s.id)}"]`);
         d.open = open[s.id] = true; save(); // the details 'toggle' event comes a moment later
         d.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
       } }, s.icon || s.title[0])) : []));
-      tabs.style.display = sections.length > 1 ? '' : 'none';
-      body.replaceChildren(...[
-        o.items?.length ? h('div', { class: 'card' }, o.items.map(control)) : null,
-        ...sections.map((s) => {
+      tabs.style.display = all.length > 1 ? '' : 'none';
+      // While searching: every section, as flat cards holding only the matches (a section whose title matches keeps all its items)
+      const its = (s) => (!query || s.title.toLowerCase().includes(query) ? s.items || [] : (s.items || []).filter(hit));
+      const flat = (s) => h('div', { class: 'card', 'data-id': s.id }, h('div', { class: 'phead' }, s.icon ? h('span', { 'aria-hidden': 'true' }, s.icon) : null, s.title), its(s).map(control));
+      const top = (o.items || []).filter((it) => !query || hit(it));
+      const cards = query ? all.filter((s) => its(s).length).map(flat)
+        : o.pages ? all.filter((s) => s.id === page).map(flat)
+        : all.map((s) => {
           const d = h('details', { class: 'card', open: open[s.id], 'data-id': s.id }, h('summary', {}, s.icon ? h('span', { 'aria-hidden': 'true' }, s.icon) : null, s.title), (s.items || []).map(control));
           d.addEventListener('toggle', () => { open[s.id] = d.open; save(); });
           return d;
-        })].filter(Boolean));
+        });
+      body.replaceChildren(...[top.length ? h('div', { class: 'card' }, top.map(control)) : null, ...cards].filter(Boolean));
+      if (query && !body.children.length) body.append(h('div', { class: 'empty' }, 'No matches'));
       body.scrollTop = scroll;
       markTab();
     }
@@ -166,23 +433,44 @@ summary:focus-visible{outline-offset:-2px;background:rgba(255,255,255,.07)}
       if (destroyed) return;
       isOpen = v; save();
       if (!host.isConnected) document.documentElement.append(host); // the page may have replaced <body>
-      drawer.classList.toggle('open', v); dim.classList.toggle('on', v); handle.classList.toggle('hide', v);
+      drawer.classList.toggle('open', v); dim.classList.toggle('on', v && !float); handle.classList.toggle('hide', v);
+      if (v && float) place(drawer, win.pos); // the screen may have shrunk since
       markTab();
       if (!v && sh.activeElement) sh.activeElement.blur(); // keys go back to the page
       o.onToggle?.(v, api);
     }
+
+    // --- events ---
     body.addEventListener('scroll', markTab, { passive: true });
     drawer.addEventListener('keydown', (e) => { if (e.key === 'Escape') api.close(); });
     // The page (often a game) must not see clicks, keys or scrolls aimed at the drawer.
     for (const ev of KEYS) host.addEventListener(ev, (e) => e.stopPropagation());
     const onKey = (e) => {
-      if (e.code !== o.hotkey || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (!e.code) return;
+      if (recording) { // a hotkey button is waiting: this key is the new binding
+        e.preventDefault(); e.stopPropagation();
+        if (/^(Control|Alt|Shift|Meta|OS)/.test(e.code)) return; // a modifier alone: wait for the real key
+        const r = recording;
+        recording = null;
+        if (e.code !== 'Escape') set(r.it, /^(Backspace|Delete)$/.test(e.code) ? '' : combo(e));
+        return showKey(r.it, r.b);
+      }
+      if (e.repeat) return;
       const t = e.composedPath()[0];
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !/^(checkbox|range|radio|button)$/.test(t.type || ''))) return; // typing
-      e.preventDefault();
-      api.toggle();
+      const c = combo(e);
+      if (c === hot()) { e.preventDefault(); return api.toggle(); }
+      for (const it of items) if (it.type === 'hotkey' && it.onPress && state[it.key] === c) { e.preventDefault(); it.onPress(api, state); }
     };
-    if (o.hotkey) root.addEventListener('keydown', onKey, true);
+    root.addEventListener('keydown', onKey, true);
+    // SPA resilience: if the page wipes <html>'s children, put the panel back
+    const keep = new MutationObserver(() => { if (!destroyed && !host.isConnected) document.documentElement.append(host); });
+    keep.observe(document.documentElement, { childList: true });
+    let url = location.href;
+    // shortcut: polls the URL twice a second; hooking history.pushState would be instant but patches the page's own globals
+    const urlTimer = o.onUrlChange && setInterval(() => { if (location.href !== url) { url = location.href; o.onUrlChange(url, api); } }, 500);
+    const menuIds = o.menu !== false && typeof GM_registerMenuCommand === 'function'
+      ? [GM_registerMenuCommand(`Toggle ${o.title}`, () => api.toggle()), GM_registerMenuCommand(`Reset ${o.title} position`, () => api.resetPosition())] : [];
 
     const api = {
       host, state,
@@ -190,15 +478,53 @@ summary:focus-visible{outline-offset:-2px;background:rgba(255,255,255,.07)}
       close: () => show(false),
       toggle: () => show(!isOpen),
       isOpen: () => isOpen,
-      render, // after changing state or item lists yourself
+      render: () => { save(); render(); }, // after changing state or item lists yourself
       setStatus: (t) => { status = t == null ? '' : String(t); statusEl.textContent = status; },
-      destroy: () => { destroyed = true; root.removeEventListener('keydown', onKey, true); host.remove(); },
+      log: (msg, level = 'info') => {
+        const l = { t: new Date(), level: LEVELS.includes(level) ? level : 'info', msg: String(msg) };
+        logs.push(l);
+        if (logs.length > 500) logs.shift(); // shortcut: last 500 lines, in memory only
+        if (!logList?.isConnected || !logMatch(l)) return;
+        const atEnd = logList.scrollHeight - logList.scrollTop - logList.clientHeight < 30;
+        logList.append(logRow(l));
+        if (logList.childElementCount > 500) logList.firstChild.remove();
+        if (atEnd) logList.scrollTop = logList.scrollHeight;
+      },
+      clearLog: () => { logs.length = 0; logList?.replaceChildren(); },
+      toast: (msg, type = 'info', ms = 4000) => { // ms 0: stays until clicked
+        const t = h('div', { class: `toast ${LEVELS.includes(type) ? type : 'info'}`, role: type === 'error' ? 'alert' : 'status', title: 'Click to dismiss', onclick: () => t.remove() }, String(msg));
+        if (ms > 0) {
+          const bar = h('i', {});
+          bar.style.animationDuration = ms + 'ms'; // the bar's shrink is the timer: hovering pauses both
+          bar.addEventListener('animationend', () => t.remove());
+          t.append(bar);
+        }
+        toasts.append(t);
+        while (toasts.children.length > 5) toasts.firstChild.remove();
+        return t;
+      },
+      confirm: (msg) => new Promise((resolve) => { // an in-page yes/no dialog that doesn't block the page like window.confirm
+        const done = (v) => { m.remove(); resolve(v); };
+        const yes = h('button', { type: 'button', class: 'mini danger', onclick: () => done(true) }, 'OK');
+        const m = h('div', { class: 'modal', onclick: (e) => e.target === m && done(false), onkeydown: (e) => { if (e.key === 'Escape') done(false); } },
+          h('div', { class: 'box', role: 'alertdialog', 'aria-label': msg }, h('p', {}, msg),
+            h('div', { class: 'acts' }, h('button', { type: 'button', class: 'mini', onclick: () => done(false) }, 'Cancel'), yes)));
+        sh.append(m); yes.focus();
+      }),
+      resetPosition: () => { win.pos = win.hpos = null; save(); layout(); },
+      destroy: () => {
+        destroyed = true; keep.disconnect(); ro?.disconnect(); clearInterval(urlTimer);
+        root.removeEventListener('keydown', onKey, true); root.removeEventListener('resize', onResize);
+        if (typeof GM_unregisterMenuCommand === 'function') menuIds.forEach((id) => GM_unregisterMenuCommand(id));
+        host.remove();
+      },
     };
     render();
     document.documentElement.append(host);
+    layout();
     show(isOpen);
     return api;
   }
 
-  root.DrawerUI = { version: VERSION, create };
+  root.DrawerUI = { version: VERSION, create, storage };
 })(globalThis); // @require shares the userscript's own global, so DrawerUI is visible to the script that loads it
