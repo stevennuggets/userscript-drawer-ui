@@ -130,6 +130,23 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 
 ## For AI assistants
 
+### A prompt to give your AI
+
+Copy this into your AI chat and fill in the last two lines. If your AI can't open links, paste this README's "For AI assistants" section after the prompt.
+
+```text
+Write a userscript (Violentmonkey/Tampermonkey) that uses the drawer-ui library for its settings panel.
+First read https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/README.md, mainly the "For AI assistants" section.
+- Start from its starter template and keep the @require line exactly as the template has it.
+- Keep the Layout tab and `logs: true, settings: true`, so I can change the panel's shape, theme and size.
+- Follow every rule in its Rules list: its own storageKey and hotkey, one flat `state` object, grey out dependent settings with `disabled`, call apply() at startup and on change.
+- Put every option the script has in the panel, each with a sensible default.
+- Give me the whole script in one code block.
+
+The script should run on: <the site, e.g. https://example.com/*>
+It should: <what you want it to do>
+```
+
 ### Start a new script from the playground's setup
 
 `test.user.js` (the playground) uses every option. To give a new script the same panel, copy this and fill in the sections. Keep the `@require` tag as it is: it's the current release, and the release steps below keep it up to date.
@@ -153,11 +170,11 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
   const STORAGE = 'my-script'; // unique per script
   // Every setting, with its default. Saved values replace these on load.
   const state = {
-    mode: 'float', tabs: 'left', tabSize: 'fixed', edge: 'right', pages: true, // Layout tab (optional, see below)
+    mode: 'float', tabs: 'left', tabSize: 'fixed', tabPx: 48, sideTabPx: 38, panePx: 320, paneMin: 280, follow: false, tabText: false, edge: 'right', pages: true, // Layout tab
     enabled: true, interval: 1000,            // your own settings
   };
   // Layout options are fixed when the panel is created, so read their saved values before creating it
-  const LAYOUT = ['mode', 'tabs', 'tabSize', 'edge', 'pages'];
+  const LAYOUT = ['mode', 'tabs', 'tabSize', 'tabPx', 'sideTabPx', 'panePx', 'paneMin', 'follow', 'tabText', 'edge', 'pages'];
   const saved = DrawerUI.storage.get(STORAGE, null)?.values || {};
   for (const k of LAYOUT) if (typeof saved[k] === typeof state[k]) state[k] = saved[k];
 
@@ -165,7 +182,7 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
   const build = (open) => {
     ui = DrawerUI.create({
       title: 'My script',
-      mode: state.mode, tabs: state.tabs, tabSize: state.tabSize, edge: state.edge, pages: state.pages,
+      mode: state.mode, tabs: state.tabs, tabSize: state.tabSize, tabPx: state.tabPx, sideTabPx: state.sideTabPx, panePx: state.panePx, paneMin: state.paneMin, panesFollowTabs: state.follow, tabText: state.tabText, edge: state.edge, pages: state.pages,
       search: true, logs: true, settings: true,
       hotkey: 'F8',          // pick one no other script on the same sites uses
       storageKey: STORAGE,
@@ -176,17 +193,23 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
       },
       onUrlChange: () => apply(), // single-page sites
       sections: [
-        // Optional: lets the user switch panel type, tab bar and pages. Delete this section and LAYOUT for a fixed layout.
+        { id: 'main', icon: '🏠', title: 'Main', items: [
+          { type: 'toggle', key: 'enabled', label: 'Enabled' },
+          { type: 'slider', key: 'interval', label: 'Every (ms)', min: 100, max: 5000, step: 100, input: true, disabled: (s) => !s.enabled },
+        ] },
+        // Always include this tab, last, so it sits next to Logs and Settings. Copied from the playground.
         { id: 'layout', icon: '🧩', title: 'Layout', items: [
           { type: 'select', key: 'mode', label: 'Panel', options: [['float', 'Floating window'], ['drawer', 'Slide-in drawer']] },
           { type: 'select', key: 'tabs', label: 'Tab bar', options: [['left', 'Left'], ['top', 'Top'], ['right', 'Right'], ['bottom', 'Bottom']] },
           { type: 'select', key: 'edge', label: 'Drawer slides in from', options: [['right', 'Right'], ['left', 'Left'], ['top', 'Top'], ['bottom', 'Bottom']], disabled: (s) => s.mode !== 'drawer' },
           { type: 'select', key: 'tabSize', label: 'Tab size', options: [['fill', 'Fill the bar'], ['fixed', 'Fixed']], info: 'Fill: tabs share the tab bar\'s width (or height on the side). Fixed: same small size each. Tabs that don\'t fit scroll.' },
+          { type: 'slider', key: 'tabPx', label: 'Fixed tab width, top/bottom bar (px)', min: 32, max: 480, step: 8, input: true, live: false, presets: [48, 160, 320], disabled: (s) => s.tabSize !== 'fixed' || s.tabs === 'left' || s.tabs === 'right' },
+          { type: 'slider', key: 'sideTabPx', label: 'Fixed tab height, left/right bar (px)', min: 24, max: 240, step: 2, input: true, live: false, presets: [38, 60, 100], disabled: (s) => s.tabSize !== 'fixed' || (s.tabs !== 'left' && s.tabs !== 'right') },
+          { type: 'toggle', key: 'follow', label: 'Panes follow the tab size', disabled: (s) => s.tabs === 'left' || s.tabs === 'right', info: 'Side-by-side panes: each pane is as wide as its tab and sits right under it. Needs the tab bar on top or bottom.' },
+          { type: 'slider', key: 'panePx', label: 'Pane size (px)', min: 120, max: 1200, step: 20, input: true, live: false, presets: [320, 480, 640], disabled: (s) => s.tabSize !== 'fixed' || (s.follow && s.tabs !== 'left' && s.tabs !== 'right') },
+          { type: 'slider', key: 'paneMin', label: 'Minimum pane size (px)', min: 120, max: 1200, step: 20, input: true, live: false, presets: [200, 280, 400] },
+          { type: 'toggle', key: 'tabText', label: 'Show tab names when they fit' },
           { type: 'toggle', key: 'pages', label: 'One page per tab', disabled: (s) => s.mode === 'drawer' && (s.edge === 'top' || s.edge === 'bottom') },
-        ] },
-        { id: 'main', icon: '🏠', title: 'Main', items: [
-          { type: 'toggle', key: 'enabled', label: 'Enabled' },
-          { type: 'slider', key: 'interval', label: 'Every (ms)', min: 100, max: 5000, step: 100, input: true, disabled: (s) => !s.enabled },
         ] },
       ],
     });
@@ -199,7 +222,7 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 })();
 ```
 
-`logs: true` and `settings: true` add the Logs and Settings tabs after your own. Settings holds the theme, size (DPI scale), accent color, panel hotkey, fade opacity, and export / import / reset.
+`logs: true` and `settings: true` add the Logs and Settings tabs after your own, so the template's Layout tab sits right before them. Layout holds the panel's shape (floating or drawer, tab bar side, tab and pane sizes, pages) and rebuilds the panel on each change. Settings holds the theme, size (DPI scale), accent color, panel hotkey, fade opacity, and export / import / reset.
 
 ### Every control in one line
 
@@ -222,6 +245,7 @@ Closing: Esc, ✕, clicking the dimmed page (drawer mode), or the hotkey. Closin
 ### Rules
 
 - A script people install from a link needs `@downloadURL` and `@updateURL` set to that link (the playground and example have them). Without them, a copy installed by pasting or from a file never updates: Violentmonkey says "no update found". Bump `@version` with every change, or no update is offered.
+- Every script gets the template's Layout tab along with `settings: true`, so users can pick the panel's shape themselves. Keep its keys in `state` and `LAYOUT`, and read their saved values before `create()` as the template does. Leave it out only if the user asks for a fixed layout.
 - Every script needs its own `storageKey` and its own `hotkey`. Two scripts on one site with the same hotkey open together. The playground uses `\` and the example uses `` ` ``.
 - With `settings: true`, the keys `uiTheme`, `uiAccent`, `uiScale`, `uiHotkey` and `uiOpacity` belong to the panel. Don't use them for your own settings. Each key holds one value, so use each key once in the whole panel.
 - `mode`, `tabs`, `tabSize`, `tabPx`, `sideTabPx`, `tabText`, `panePx`, `paneMin`, `panesFollowTabs`, `edge`, `columns`, `pages`, `search`, `logs`, `settings`, `storageKey` and `hotkey` are read once, in `create()`. To change them while the script runs, `destroy()` the panel and create a new one, like the template's Layout tab.
