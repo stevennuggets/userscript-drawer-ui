@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         drawer-ui example
 // @namespace    local.drawer-ui-example
-// @version      2.32
+// @version      2.33
 // @downloadURL  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/example.user.js
 // @updateURL    https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/example.user.js
 // @description  Shows every drawer-ui feature in a slide-in drawer. Press ` to open.
 // @match        https://example.com/*
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v2.8.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v2.9.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -46,6 +46,7 @@
     pages: true,                 // one tab at a time instead of one long scrolling list
     layout: true,                // built-in Layout tab: the user picks window or drawer, tab bar, sizes, pages (the lines above are first-run values)
     search: true,                // search box that filters controls by label
+    overlays: ['performance'],   // small windows over the page (FPS, or your own text); 📌 keeps one when the panel closes
     logs: true,                  // built-in Logs tab; write to it with ui.log()
     settings: true,              // built-in Settings tab: theme, panel hotkey, fade opacity, export / import / reset
     hotkey: 'Backquote',         // default panel hotkey; the user can rebind it in Settings

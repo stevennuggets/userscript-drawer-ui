@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         drawer-ui playground
 // @namespace    https://github.com/stevennuggets/userscript-drawer-ui
-// @version      1.33
+// @version      1.34
 // @downloadURL  https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
 // @updateURL    https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/main/test.user.js
 // @description  Try every drawer-ui feature on any site. Click the "drawer-ui playground" pill (top right) or press \.
 // @match        *://*/*
 // @noframes
-// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v2.8.0/drawer-ui.js
+// @require      https://raw.githubusercontent.com/stevennuggets/userscript-drawer-ui/v2.9.0/drawer-ui.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -21,13 +21,20 @@
     on: true, amount: 40, choice: 'b', picks: ['x'], combo: 'Alt+Shift+KeyT', // Controls tab
     color: '#ff6b6b', palette: ['#1a9fff', '#3ecf8e', '#f5b942'], bold: false, size: 'm', // Colors tab
     name: '', notes: '', // Text tab
+    overlayText: 'Hello from my script', // Overlay demo tab
   };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  let count = 0; // shown in "My overlay"
   const ui = DrawerUI.create({
     title: 'drawer-ui playground',
     pages: true, // the rest of the look is the library's default: the Layout and Settings tabs change it
     layout: true, search: true, logs: true, settings: true,
+    overlays: [ // small windows over the page: drag them; 📌 keeps one when the panel closes
+      'performance', // built in: FPS, frame times, memory
+      { id: 'page', title: 'Clock and page', text: () => `${new Date().toLocaleTimeString()}\n${document.images.length} images, ${document.links.length} links` },
+      { id: 'mine', title: 'My overlay', text: (s) => `${s.overlayText}\nCounted to ${count}` }, // its controls are in the Overlay demo tab
+    ],
     hotkey: 'Backslash', // not ` like example.user.js, so on example.com the two don't both toggle
     storageKey: 'drawer-ui-playground',
     state,
@@ -50,6 +57,11 @@
         { type: 'textbox', key: 'name', label: 'Text box', placeholder: 'Type your name', max: 40 },
         { type: 'textbox', key: 'notes', label: 'Big text box', placeholder: 'Several lines', rows: 4, live: false, info: 'live: false: applied when you leave the box, not on every key' },
         { type: 'box', label: 'Box (like the log, shows any text)', text: (s) => `Hello ${s.name || 'stranger'}!\n\nYour notes:\n${s.notes || '(none yet)'}` },
+      ] },
+      { id: 'overlay', icon: '🪟', title: 'Overlay demo', items: [
+        { type: 'text', text: 'Changes "My overlay" on the page. Press 📌 on it, then close this panel: it stays. Show, hide and pin all of them in the Overlays tab 📊.' },
+        { type: 'textbox', key: 'overlayText', label: 'Text in the overlay', max: 80 },
+        { type: 'button', label: 'Count up', onClick: () => { count++; ui.render(); } }, // render: show it now, not at the next second
       ] },
       { id: 'colors', icon: '🎨', title: 'Colors', items: [
         { type: 'color', key: 'color', label: 'One color', info: 'Pick it, or type a hex code like #f80' },
