@@ -4,7 +4,7 @@
 // Use: @require this file, then DrawerUI.create({ title, state, sections, ... }). See README.md.
 (function (root) {
   'use strict';
-  const VERSION = '2.8.0';
+  const VERSION = '2.9.0';
 
   // Themes are sets of CSS custom properties on the shadow host. Flat and boxy: --bg base panels, --card raised cards and headers,
   // --bd borders, --hi the hover/focus brighten.
@@ -169,6 +169,16 @@ textarea.txt{display:block;resize:vertical;min-height:34px;user-select:text;scro
 .log time{color:var(--mut)}
 .ver{padding:0 14px;font-size:11px;color:var(--mut);user-select:text}
 .lv{color:var(--c)}
+.ovls{position:fixed;top:calc(12px + var(--n,0) * 36px);left:calc(12px + var(--n,0) * 36px);z-index:2147483646;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
+.ovls.e-left{left:auto;right:12px;top:calc(56px + var(--n,0) * 42px);align-items:flex-end}
+.ovls.e-top{top:auto;bottom:12px}
+.ovl{min-width:150px;max-width:calc(100vw / var(--z,1));border:1px solid var(--bd);border-radius:calc(var(--r) * 2);background:var(--bg);color:var(--fg);font:13px/1.5 var(--font);opacity:.88;user-select:none}
+.ovl[hidden]{display:none}
+.ovl.moved{position:fixed}
+.ovls.live .ovl{opacity:1;pointer-events:auto;cursor:move;touch-action:none}
+.ovh{display:none;align-items:center;gap:2px;padding:2px 2px 2px 10px;background:var(--card);border-bottom:1px solid var(--bd);font-weight:700;font-size:12px}
+.live .ovh{display:flex}
+.ovt{padding:6px 10px;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .toasts{position:fixed;right:16px;bottom:16px;z-index:2147483647;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
 .toast{pointer-events:auto;position:relative;overflow:hidden;max-width:320px;padding:10px 14px 12px;border-radius:calc(var(--r) * 1.5);border:1px solid var(--bd);border-left:3px solid var(--c);background:var(--card);color:var(--fg);font:13.5px/1.35 var(--font);cursor:pointer;animation:tin .15s ease-out}
 .toast:hover{background:var(--hi)}
@@ -333,7 +343,20 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
 
     // Built-in tabs, shown after the script's own sections
     const builtin = [];
+    // Overlays: small windows outside the panel, each with a "show" and a "pinned" setting (pinned: stays when the panel closes)
+    const perf = { text: 'Measuring…', raf: 0, prev: 0, n: 0, sum: 0, worst: 0 }; // frame times since the last tick
+    const overlays = (o.overlays || []).map((x) => {
+      const v = x === 'performance' ? { id: x } : x;
+      if (v?.id === 'performance') return { title: 'Performance', text: () => perf.text, ...v };
+      if (!v?.id || !v.text) throw new Error("DrawerUI: an overlay is 'performance' or { id, title, text }");
+      return { title: v.id, ...v };
+    }).map((v) => ({ ...v, show: `uiShow_${v.id}`, pin: `uiPin_${v.id}`, first: [v.show !== false, !!v.pinned] }));
+    for (const v of overlays) { state[v.show] ??= v.first[0]; state[v.pin] ??= v.first[1]; }
     if (o.layout) builtin.push({ id: '_layout', icon: '🧩', title: 'Layout', items: LAYOUT_ITEMS });
+    if (overlays.length) builtin.push({ id: '_overlays', icon: '📊', title: 'Overlays', items: [
+      { type: 'text', text: 'Small windows over the page. Drag them while this panel is open. Pinned ones stay when it closes, and clicks go through them.' },
+      ...overlays.map((v) => ({ type: 'row', items: [{ type: 'toggle', key: v.show, label: v.title }, { type: 'toggle', key: v.pin, label: 'Pinned', disabled: (s) => !s[v.show] }] })),
+    ] });
     if (o.logs) builtin.push({ id: '_logs', icon: '📜', title: 'Logs', items: [{ type: 'log', label: 'Logs' }] });
     if (o.settings) {
       state.uiTheme ??= o.theme || 'midnight'; state.uiHotkey ??= o.hotkey || ''; state.uiOpacity ??= 35; state.uiAccent ??= o.accent || '#1a9fff'; state.uiScale ??= o.scale || 100; state.uiRadius ??= o.radius ?? 2; state.uiReduceMotion ??= !!o.reduceMotion;
@@ -383,7 +406,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     }
     refresh();
     const okPos = (p) => (p && typeof p === 'object' ? p : null);
-    const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost, size: {}, full: !!saved?.full }; // window, pill, the drawer's size on each edge, fullscreen
+    const win = { pos: okPos(saved?.pos), hpos: okPos(saved?.hpos), min: !!saved?.min, ghost: !!saved?.ghost, size: {}, full: !!saved?.full, ov: { ...okPos(saved?.ov) } }; // ov: overlay id -> its position; window, pill, the drawer's size on each edge, fullscreen
     for (const [e, old] of [['right', 'dw'], ['left', 'dw'], ['top', 'dh'], ['bottom', 'dh']]) { // dw/dh: one size shared by two edges, saved before 1.11
       const v = saved?.size?.[e] ?? saved?.[old];
       if (Number.isFinite(v)) win.size[e] = v;
@@ -474,11 +497,19 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         } });
       drawer.prepend(grip);
     }
-    sh.append(h('style', {}, CSS), dim, handle, drawer, toasts);
+    const ovBox = h('div', { class: `ovls e-${float ? 'right' : edge}` }, overlays.map((v) => {
+      const flip = (k, on) => { set(byKey[k], on); render(); }; // render: the switch in the Overlays tab follows
+      v.pinBtn = wbtn('📌', 'Pin: keep it when the panel closes', () => flip(v.pin, !state[v.pin]));
+      v.out = h('div', { class: 'ovt' });
+      return (v.el = h('div', { class: 'ovl', role: 'region', 'aria-label': v.title }, h('div', { class: 'ovh' }, h('span', { class: 'name' }, v.title), v.pinBtn, wbtn('✕', `Hide ${v.title}`, () => flip(v.show, false))), v.out));
+    }));
+    sh.append(h('style', {}, CSS), dim, ovBox, handle, drawer, toasts);
 
     // --- window layout: position, size, minimize, fade, theme ---
     function place(el, p) { // move el to p.x/p.y, kept on screen; no p: back to its CSS corner
-      if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y)) { el.style.left = el.style.top = el.style.right = ''; return; }
+      const ok = Number.isFinite(p?.x) && Number.isFinite(p?.y);
+      el.classList.toggle('moved', ok);
+      if (!ok) { el.style.left = el.style.top = el.style.right = ''; return; }
       const z = zoom(), x = clamp(p.x, 0, innerWidth - Math.min(el.offsetWidth * z, innerWidth)), y = clamp(p.y, 0, innerHeight - Math.min(el.offsetHeight * z, 40)); // p is in screen px
       Object.assign(el.style, { left: x / z + 'px', top: y / z + 'px', right: 'auto' });
     }
@@ -508,6 +539,42 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
         drawer.style.height = across ? ds : '';
       }
       place(handle, win.hpos);
+      layoutOverlays();
+    }
+    // Overlay texts are functions of the settings, run once a second and after every change. Nothing runs while none is showing.
+    let ovTimer = 0;
+    const ovOn = (v) => !!state[v.show] && (isOpen || !!state[v.pin]);
+    const ovText = () => { for (const v of overlays) if (ovOn(v)) {
+      let t;
+      try { t = String((typeof v.text === 'function' ? v.text(state, api) : v.text) ?? ''); } catch (err) { t = `⚠ ${err?.message || err}`; } // one broken overlay must not stop the others, or a setting from being applied
+      if (v.out.textContent !== t) v.out.textContent = t;
+    } };
+    const frame = (t = performance.now()) => {
+      perf.raf = requestAnimationFrame(frame);
+      if (perf.prev) { const d = t - perf.prev; perf.n++; perf.sum += d; perf.worst = Math.max(perf.worst, d); }
+      perf.prev = t;
+    };
+    const ovTick = () => {
+      if (document.hidden) perf.prev = 0; // a background tab draws no frames: that gap isn't a slow one
+      else if (perf.n) {
+        const mem = performance.memory?.usedJSHeapSize; // Chromium only
+        perf.text = `FPS: ${Math.round((perf.n * 1000) / perf.sum)}\nFrame: ${(perf.sum / perf.n).toFixed(1)} ms\nSlowest: ${perf.worst.toFixed(1)} ms${mem ? `\nMemory: ${Math.round(mem / 1048576)} MB` : ''}`;
+      }
+      perf.n = perf.sum = perf.worst = 0;
+      ovText();
+    };
+    function layoutOverlays() {
+      if (destroyed || !overlays.length) return;
+      ovBox.classList.toggle('live', isOpen);
+      for (const v of overlays) {
+        v.el.hidden = !ovOn(v);
+        v.pinBtn.classList.toggle('on', !!state[v.pin]); v.pinBtn.setAttribute('aria-pressed', String(!!state[v.pin]));
+        if (!v.el.hidden) place(v.el, win.ov[v.id]); // a hidden one has no size to keep on screen
+      }
+      const any = overlays.some(ovOn), fps = overlays.some((v) => v.id === 'performance' && ovOn(v));
+      if (any && !ovTimer) ovTimer = setInterval(ovTick, 1000); else if (!any) { clearInterval(ovTimer); ovTimer = 0; }
+      if (fps && !perf.raf) { perf.prev = 0; perf.raf = requestAnimationFrame(frame); } else if (!fps && perf.raf) { cancelAnimationFrame(perf.raf); perf.raf = 0; }
+      ovText();
     }
     function track(grip, e, move, end) { // follow one pointer drag that started on grip until it is released
       try { grip.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
@@ -515,7 +582,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       const on = [['pointermove', move], ['pointerup', up], ['pointercancel', up]];
       for (const [t, f] of on) grip.addEventListener(t, f);
     }
-    function draggable(grip, el, key) {
+    function draggable(grip, el, key, into = () => win) {
       grip.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || (el === drawer && win.full) || (e.target !== grip && e.target.closest('button,input,select'))) return;
         const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
@@ -528,12 +595,13 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
           if (!moved) return;
           dragged = Date.now(); // the click that ends a drag must not open or toggle anything
           const b = el.getBoundingClientRect(); // screen px, so a saved position means the same spot at any zoom
-          win[key] = { ...win[key], x: Math.round(b.left), y: Math.round(b.top) };
+          into()[key] = { ...into()[key], x: Math.round(b.left), y: Math.round(b.top) };
           save();
         });
       });
     }
     draggable(handle, handle, 'hpos');
+    for (const v of overlays) draggable(v.el, v.el, v.id, () => win.ov); // only while the panel is open: a pinned one lets clicks through
     if (float) draggable(head, drawer, 'pos');
     let sized = null; // last size seen, so only a real resize (CSS resize grip) is saved
     const ro = !float || !root.ResizeObserver ? null : new ResizeObserver(() => {
@@ -545,7 +613,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       sized = s; win.pos = { ...win.pos, ...s }; save();
     });
     ro?.observe(drawer);
-    const onResize = () => { if (float) place(drawer, win.pos); place(handle, win.hpos); };
+    const onResize = () => { if (float) place(drawer, win.pos); place(handle, win.hpos); layoutOverlays(); };
     root.addEventListener('resize', onResize);
 
     // --- controls ---
@@ -728,7 +796,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
     }
     function reset() {
       for (const k of keys) set(byKey[k], structuredClone(defaults[k]));
-      Object.assign(win, { pos: null, hpos: null, min: false, ghost: false, size: {}, full: false });
+      Object.assign(win, { pos: null, hpos: null, min: false, ghost: false, size: {}, full: false, ov: {} });
       for (const s of secs()) open[s.id] = !!s.open;
       page = undefined; query = q.value = '';
       save(); layout(); render();
@@ -803,7 +871,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       drawing = true;
       body.replaceChildren(...[top.length ? h('div', { class: 'card' }, top.map(control)) : null, ...cards].filter(Boolean));
       drawing = false;
-      regate();
+      regate(); ovText();
       if (query && !body.children.length) body.append(h('div', { class: 'empty' }, 'No matches'));
       const box = typing && [...body.querySelectorAll('[data-key]')].find((e) => e.dataset.key === typing.dataset.key);
       if (box) { // the user is typing in it: keep the text, the cursor and the focus
@@ -820,6 +888,7 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       if (v) front(host);
       if (!host.isConnected) document.documentElement.append(host); // the page may have replaced <body>
       drawer.classList.toggle('open', v); dim.classList.toggle('on', v && !float); handle.classList.toggle('hide', v);
+      layoutOverlays();
       if (v && float) place(drawer, win.pos); // the screen may have shrunk since
       markTab();
       if (!v && sh.activeElement) sh.activeElement.blur(); // keys go back to the page
@@ -1045,9 +1114,9 @@ summary:focus-visible{outline-offset:-2px;background:var(--hi);color:var(--fg)}
       },
       confirm: (msg) => dialog(msg, h('p', {}, msg), [['Cancel', false, 'no'], ['OK', true, 'danger']]), // an in-page yes/no that doesn't block the page like window.confirm
       importSettings,
-      resetPosition: () => { win.pos = win.hpos = null; win.size = {}; win.full = false; save(); layout(); render(); },
+      resetPosition: () => { win.pos = win.hpos = null; win.size = {}; win.ov = {}; win.full = false; save(); layout(); render(); },
       destroy: () => {
-        destroyed = true; keep.disconnect(); ro?.disconnect(); clearInterval(urlTimer);
+        destroyed = true; keep.disconnect(); ro?.disconnect(); clearInterval(urlTimer); clearInterval(ovTimer); cancelAnimationFrame(perf.raf);
         root.removeEventListener('keydown', onKey, true); root.removeEventListener('pointerdown', onMouse, true); root.removeEventListener('resize', onResize);
         root.removeEventListener('gamepadconnected', padStart); cancelAnimationFrame(padRaf);
         if (typeof GM_unregisterMenuCommand === 'function') menuIds.forEach((id) => GM_unregisterMenuCommand(id));
